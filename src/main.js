@@ -3,19 +3,21 @@
  * Bundled by esbuild to root main.js (external: obsidian).
  */
 
-const { Plugin } = require("obsidian");
+const { Plugin, Modal, Notice } = require("obsidian");
 const { migrateIfNeeded, beginSaveBatch, endSaveBatch } = require("./storage");
 const { createLiveSync, canonD } = require("./sync");
 const {
   loadSettings,
   saveSettings,
   createSettingTabModule,
+  DEFAULT_SETTINGS,
 } = require("./settings");
 const quests = require("./quests");
 const habits = require("./habits");
 const skills = require("./skills");
 const profile = require("./profile");
 const { QUESTLOG_VIEW_TYPE, registerQuestLogView } = require("./render");
+const { exportMarkdown } = require("./export");
 
 /**
  * Mirror domain data onto `plugin.settings` so the ItemView can read one object.
@@ -93,6 +95,37 @@ async function persistSettingsMirror(plugin) {
     await endSaveBatch(plugin);
   }
   plugin._qlMirrorSig = mirrorSig(plugin);
+}
+
+/** Small confirm dialog for the destructive reset. Resolves true only on the Reset button. */
+class ResetConfirmModal extends Modal {
+  constructor(app, resolve) {
+    super(app);
+    this._resolve = resolve;
+  }
+
+  onOpen() {
+    const box = this.contentEl.createEl("div", { cls: "quest-modal delete-confirm-modal ql-modal" });
+    box.createEl("h2", { text: "Reset all Quest Log data?" });
+    box.createEl("p", {
+      text: "Every quest, habit, skill and hero stat is deleted. This cannot be undone.",
+    });
+    const row = box.createEl("div", { cls: "delete-confirm-buttons" });
+    const cancel = row.createEl("button", { text: "Cancel", cls: "quest-modal-cancel-btn" });
+    const confirm = row.createEl("button", { text: "Reset", cls: "delete-confirm-btn" });
+    cancel.addEventListener("click", () => {
+      this._resolve(false);
+      this.close();
+    });
+    confirm.addEventListener("click", () => {
+      this._resolve(true);
+      this.close();
+    });
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
 }
 
 class QuestLogPlugin extends Plugin {
@@ -233,6 +266,43 @@ class QuestLogPlugin extends Plugin {
     }
     new (require("obsidian").Notice)("Quest Log view is not ready yet; try again.");
     return false;
+  }
+
+  /**
+   * Settings -> Export: write markdown sidecars for every domain into the configured
+   * vault folders. Explicit only; normal mutations never touch notes.
+   */
+  async exportMarkdown() {
+    const result = await exportMarkdown(this);
+    new Notice(`Quest Log: exported ${result.files} markdown files.`);
+    return result;
+  }
+
+  /** Settings -> Danger Zone: wipe every domain behind a confirm modal. */
+  async resetAllData() {
+    const confirmed = await new Promise((resolve) => {
+      new ResetConfirmModal(this.app, resolve).open();
+    });
+    if (!confirmed) return false;
+    this.settings = {
+      ...DEFAULT_SETTINGS,
+      heroName: "Hero",
+      currentXp: 0,
+      questsCompleted: 0,
+      coins: 0,
+      rewards: [],
+      quests: [],
+      completedQuests: [],
+      habits: [],
+      completedHabits: [],
+      skills: [],
+    };
+    await this.saveSettings();
+    await this.loadSettings();
+    this.invalidateLevelCache();
+    this.refreshOpenViews();
+    new Notice("Quest Log: all data reset.");
+    return true;
   }
 
   /** Obsidian calls this when it detects data.json changed on disk (Sync etc.). Same debounce-free content check. */

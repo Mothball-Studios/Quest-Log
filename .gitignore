@@ -6,3 +6,9 @@ main.js.next
 # runtime plugin state — lives only in vault plugin dir, never ship/overwrite from here
 data.json
 profile.json
+
+# DOM suite build output
+tests/.build/
+
+# python
+__pycache__/
