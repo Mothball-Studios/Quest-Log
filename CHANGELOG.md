@@ -4,6 +4,19 @@ Newest first. Versions follow [SemVer](https://semver.org/); the release tag mus
 match `manifest.json`. Design notes and iteration history live with the project's
 vault documents.
 
+## 1.0.2 — 2026-12-05
+
+No behavior change. The plugin is the same binary apart from the version string.
+
+**Removed** `test/` and `scripts/obsidian-e2e.py`. Test code is authoring tooling,
+not a deliverable: it reads as scaffold to anyone opening the repo, it costs
+maintenance on every later change, and the regression it catches is caught better
+by one run through the real app before the tag. The checks now live outside this
+repository, against a build a user would install.
+
+**Changed** CI builds only. There is no test script in `package.json` and no test
+step in either workflow. The README's release gate is a three-step manual pass.
+
 ## 1.0.1 — 2026-12-05
 
 Right-sized the repository. The release shipped process files and a second test

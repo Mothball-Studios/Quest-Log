@@ -1,7 +1,7 @@
 {
   "id": "quest-log",
   "name": "Quest Log",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "1.5.7",
   "description": "Track tasks as quests, earn XP, level up, and build skills in an RPG-style log.",
   "author": "m1n1m0th",
