@@ -1,6 +1,52 @@
 # Quest Log — Changelog
 
-Vault project notes (design / ship history). Durable code tree: `/workspace/Quest-Log-src`. Ship folder: `.obsidian/plugins/quest-log` (four files only).
+Newest first. Versions follow [SemVer](https://semver.org/); the release tag must
+match `manifest.json`. Design notes and iteration history live with the project's
+vault documents.
+
+## 1.0.0 — 2026-12-04
+
+First public release.
+
+**Added — markdown export (`src/export.js`).** Settings → Export now writes a
+note per quest, habit, skill and completed quest, plus a user profile note, into
+the folders configured in settings. YAML frontmatter carries id, type, XP, the
+three stats, created/completed timestamps, attached skill names and tags
+(`quest-log/...`), so the files are queryable in Obsidian and greppable anywhere.
+Filenames are sanitized and de-duplicated per folder; existing notes are modified
+in place rather than duplicated. Export is explicit: mutations still never write
+notes.
+
+**Fixed — the settings tab was calling hooks the plugin never defined.** Both
+`plugin.exportMarkdown?.()` and `plugin.resetAllData?.()` were guarded by
+`typeof === "function"`, so the Export and Reset buttons had done nothing since
+the modular split. Both are implemented now; Reset sits behind a confirm modal
+and then rebuilds the mirror from defaults.
+
+**Added — release surface.** A real README with screenshots, `docs/images/`,
+`versions.json`, CI (unit + DOM suites on every push and PR), and a tag-driven
+release workflow that builds, tests, attests and drafts a GitHub release with
+`main.js`, `manifest.json` and `styles.css`. Issue forms, PR template,
+CONTRIBUTING, SECURITY and the Contributor Covenant are in place for the
+community directory submission.
+
+**Added — a DOM test suite (`tests/`, `npm run test:dom`).** 17 cases driving the
+real bundle against a stub Obsidian runtime and jsdom: fresh install, legacy
+migration, domain CRUD, the view, quest/habit XP flows, overlay shell open/close/
+reopen, external-change adoption, three-way merge on save, export and reset. The
+existing 20 unit tests are unchanged and still run under `npm test`.
+
+**Added — a real-app E2E (`npm run test:e2e`).** Loads the built plugin in a
+scratch Obsidian over the DevTools protocol, opens the view, creates a quest, and
+fails on any console error. It is what caught the stale bundle the vault had been
+running.
+
+**Changed — `minAppVersion` is 1.5.7, not 0.15.0.** The plugin overrides
+`Plugin.onExternalSettingsChange`, dated to 1.5.7 in the API changelog; the old
+floor let the plugin load where live sync cannot work.
+
+**Changed — manifest description.** "Track tasks as quests, earn XP, level up, and
+build skills in an RPG-style log." (79 characters, ends with a period, no emoji).
 
 ## 0.6.53 — 2026-11-09
 

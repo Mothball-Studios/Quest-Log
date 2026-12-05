@@ -1109,7 +1109,7 @@ var require_settings = __commonJS({
     var { loadDomain, saveDomain } = require_storage();
     var { generateXpCurveTable } = require_profile();
     var DOMAIN = "settings";
-    var DEFAULT_SETTINGS = Object.freeze({
+    var DEFAULT_SETTINGS2 = Object.freeze({
       rewardsMode: false,
       userProfileFileName: "User Profile",
       userProfileFolder: "Quest Log",
@@ -1129,22 +1129,22 @@ var require_settings = __commonJS({
       "userProfileFolder"
     ]);
     function normalizeSettings(raw) {
-      const base = { ...DEFAULT_SETTINGS };
+      const base = { ...DEFAULT_SETTINGS2 };
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
         return base;
       }
-      for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      for (const key of Object.keys(DEFAULT_SETTINGS2)) {
         if (Object.prototype.hasOwnProperty.call(raw, key) && raw[key] !== void 0) {
           base[key] = raw[key];
         }
       }
       for (const key of PATH_KEYS) {
         if (typeof base[key] === "string") {
-          base[key] = base[key].trim().replace(/^\/+|\/+$/g, "") || DEFAULT_SETTINGS[key];
+          base[key] = base[key].trim().replace(/^\/+|\/+$/g, "") || DEFAULT_SETTINGS2[key];
         }
       }
       if (typeof base.userProfileFileName === "string") {
-        base.userProfileFileName = base.userProfileFileName.trim() || DEFAULT_SETTINGS.userProfileFileName;
+        base.userProfileFileName = base.userProfileFileName.trim() || DEFAULT_SETTINGS2.userProfileFileName;
       }
       base.rewardsMode = Boolean(base.rewardsMode);
       base.showXpCurvePreview = Boolean(base.showXpCurvePreview);
@@ -1364,7 +1364,7 @@ var require_settings = __commonJS({
     }
     module2.exports = {
       DOMAIN,
-      DEFAULT_SETTINGS,
+      DEFAULT_SETTINGS: DEFAULT_SETTINGS2,
       PATH_KEYS,
       normalizeSettings,
       loadSettings: loadSettings2,
@@ -1822,7 +1822,7 @@ var require_render = __commonJS({
       return { QuestLogView, QUESTLOG_VIEW_TYPE: QUESTLOG_VIEW_TYPE2 };
     }
     function createRenderModule(obsidianNS) {
-      const { ItemView, Notice, setIcon } = obsidianNS;
+      const { ItemView, Notice: Notice2, setIcon } = obsidianNS;
       function __name(fn, _n) {
         return fn;
       }
@@ -5192,20 +5192,231 @@ var require_render = __commonJS({
   }
 });
 
+// src/export.js
+var require_export = __commonJS({
+  "src/export.js"(exports2, module2) {
+    var { normalizePath } = require("obsidian");
+    var FOLDER_KEYS = {
+      quests: "questsFolderPath",
+      habits: "habitsFolderPath",
+      skills: "skillsFolderPath",
+      completed: "completedFolderPath"
+    };
+    function yamlStr(value) {
+      var s = String(value == null ? "" : value);
+      if (s === "") return '""';
+      if (/^[A-Za-z0-9 _./-]+$/.test(s) && !/^(true|false|null|yes|no|on|off|\d)/i.test(s)) return s;
+      return JSON.stringify(s);
+    }
+    function frontmatter(fields) {
+      var lines = ["---"];
+      for (var i = 0; i < fields.length; i++) {
+        var key = fields[i][0];
+        var value = fields[i][1];
+        if (value === void 0 || value === null) continue;
+        if (Array.isArray(value)) {
+          if (value.length === 0) continue;
+          lines.push(key + ":");
+          for (var j = 0; j < value.length; j++) lines.push("  - " + yamlStr(value[j]));
+          continue;
+        }
+        if (typeof value === "number" || typeof value === "boolean") {
+          lines.push(key + ": " + value);
+          continue;
+        }
+        lines.push(key + ": " + yamlStr(value));
+      }
+      lines.push("---");
+      return lines.join("\n");
+    }
+    function safeName(title, used) {
+      var base = String(title || "Untitled").replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
+      var name = base;
+      var n = 2;
+      while (used.has(name.toLowerCase())) {
+        name = base + " (" + n + ")";
+        n += 1;
+      }
+      used.add(name.toLowerCase());
+      return name;
+    }
+    function statLine(item) {
+      return "| Difficulty | Urgency | Impact | XP |\n| --- | --- | --- | --- |\n| " + item.difficulty + " | " + item.urgency + " | " + item.impact + " | " + (item.xp || 0) + " |";
+    }
+    function questDoc(item, skillNames) {
+      var body = [];
+      body.push("# " + item.title);
+      body.push("");
+      if (item.description) {
+        body.push(item.description);
+        body.push("");
+      }
+      body.push(statLine(item));
+      body.push("");
+      if (skillNames.length) {
+        body.push("Skills: " + skillNames.join(", "));
+        body.push("");
+      }
+      if (item.completedAt) body.push("Completed: " + item.completedAt);
+      return frontmatter([
+        ["id", item.id],
+        ["type", "quest"],
+        ["title", item.title],
+        ["xp", item.xp || 0],
+        ["difficulty", item.difficulty],
+        ["urgency", item.urgency],
+        ["impact", item.impact],
+        ["created", item.created],
+        ["completed", item.completedAt],
+        ["skills", skillNames],
+        ["tags", ["quest-log", item.completedAt ? "quest-completed" : "quest"]]
+      ]) + "\n\n" + body.join("\n") + "\n";
+    }
+    function habitDoc(item, skillNames) {
+      var body = ["# " + item.title, ""];
+      if (item.description) body.push(item.description, "");
+      body.push(statLine(item), "");
+      if (skillNames.length) body.push("Skills: " + skillNames.join(", "), "");
+      return frontmatter([
+        ["id", item.id],
+        ["type", "habit"],
+        ["title", item.title],
+        ["xp", item.xp || 0],
+        ["difficulty", item.difficulty],
+        ["urgency", item.urgency],
+        ["impact", item.impact],
+        ["created", item.created],
+        ["skills", skillNames],
+        ["tags", ["quest-log", "habit"]]
+      ]) + "\n\n" + body.join("\n") + "\n";
+    }
+    function skillDoc(skill) {
+      var body = ["# " + skill.name, ""];
+      if (skill.description) body.push(skill.description, "");
+      body.push("XP: " + (skill.xp || 0));
+      return frontmatter([
+        ["id", skill.id],
+        ["type", "skill"],
+        ["title", skill.name],
+        ["xp", skill.xp || 0],
+        ["tags", ["quest-log", "skill"]]
+      ]) + "\n\n" + body.join("\n") + "\n";
+    }
+    function profileDoc(settings, level) {
+      var lines = [
+        frontmatter([
+          ["type", "quest-log-profile"],
+          ["heroName", settings.heroName],
+          ["level", level],
+          ["currentXp", settings.currentXp || 0],
+          ["coins", settings.coins || 0],
+          ["questsCompleted", settings.questsCompleted || 0],
+          ["tags", ["quest-log", "profile"]]
+        ]),
+        "",
+        "# " + (settings.heroName || "Hero"),
+        "",
+        "Level " + level + " - " + (settings.currentXp || 0) + " XP - " + (settings.coins || 0) + " coins",
+        "",
+        "| Field | Value |",
+        "| --- | --- |",
+        "| Quests completed | " + (settings.questsCompleted || 0) + " |",
+        "| Active quests | " + (settings.quests || []).length + " |",
+        "| Habits | " + (settings.habits || []).length + " |",
+        "| Skills | " + (settings.skills || []).length + " |",
+        ""
+      ];
+      return lines.join("\n");
+    }
+    async function ensureFolder(app, folder) {
+      var path = normalizePath(folder);
+      if (!path) return;
+      if (app.vault.getAbstractFileByPath && app.vault.getAbstractFileByPath(path)) return;
+      if (typeof app.vault.createFolder === "function") {
+        try {
+          await app.vault.createFolder(path);
+        } catch (e) {
+        }
+      }
+    }
+    async function writeNote(app, folder, filename, content) {
+      var path = normalizePath(folder ? folder + "/" + filename + ".md" : filename + ".md");
+      var existing = app.vault.getAbstractFileByPath ? app.vault.getAbstractFileByPath(path) : null;
+      if (existing) {
+        await app.vault.modify(existing, content);
+      } else {
+        await app.vault.create(path, content);
+      }
+      return path;
+    }
+    async function exportMarkdown2(plugin) {
+      var app = plugin.app;
+      var settings = plugin.settings || {};
+      var skillName = {};
+      var skills2 = settings.skills || [];
+      for (var i = 0; i < skills2.length; i++) skillName[String(skills2[i].id)] = skills2[i].name;
+      function namesFor(item) {
+        var ids = Array.isArray(item.skillIds) ? item.skillIds : [];
+        var out = [];
+        for (var k = 0; k < ids.length; k++) out.push(skillName[String(ids[k])] || String(ids[k]));
+        return out;
+      }
+      var folders = {
+        quests: settings[FOLDER_KEYS.quests],
+        habits: settings[FOLDER_KEYS.habits],
+        skills: settings[FOLDER_KEYS.skills],
+        completed: settings[FOLDER_KEYS.completed],
+        profile: settings.userProfileFolder
+      };
+      for (var key in folders) await ensureFolder(app, folders[key]);
+      var written = [];
+      var usedQuests = /* @__PURE__ */ new Set();
+      var quests2 = settings.quests || [];
+      for (var q = 0; q < quests2.length; q++) {
+        var quest = quests2[q];
+        written.push(await writeNote(app, folders.quests, safeName(quest.title, usedQuests), questDoc(quest, namesFor(quest))));
+      }
+      var usedHabits = /* @__PURE__ */ new Set();
+      var habits2 = settings.habits || [];
+      for (var h = 0; h < habits2.length; h++) {
+        var habit = habits2[h];
+        written.push(await writeNote(app, folders.habits, safeName(habit.title, usedHabits), habitDoc(habit, namesFor(habit))));
+      }
+      var usedSkills = /* @__PURE__ */ new Set();
+      for (var s = 0; s < skills2.length; s++) {
+        written.push(await writeNote(app, folders.skills, safeName(skills2[s].name, usedSkills), skillDoc(skills2[s])));
+      }
+      var usedCompleted = /* @__PURE__ */ new Set();
+      var completed = settings.completedQuests || [];
+      for (var c = 0; c < completed.length; c++) {
+        var done = completed[c];
+        written.push(await writeNote(app, folders.completed, safeName(done.title, usedCompleted), questDoc(done, namesFor(done))));
+      }
+      var level = typeof plugin.getLevel === "function" ? plugin.getLevel() : 1;
+      var profileName = settings.userProfileFileName || "User Profile";
+      written.push(await writeNote(app, folders.profile, profileName, profileDoc(settings, level)));
+      return { files: written.length, paths: written };
+    }
+    module2.exports = { exportMarkdown: exportMarkdown2, safeName, frontmatter, questDoc, habitDoc, skillDoc };
+  }
+});
+
 // src/main.js
-var { Plugin } = require("obsidian");
+var { Plugin, Modal, Notice } = require("obsidian");
 var { migrateIfNeeded, beginSaveBatch, endSaveBatch } = require_storage();
 var { createLiveSync, canonD } = require_sync();
 var {
   loadSettings,
   saveSettings,
-  createSettingTabModule
+  createSettingTabModule,
+  DEFAULT_SETTINGS
 } = require_settings();
 var quests = require_quests();
 var habits = require_habits();
 var skills = require_skills();
 var profile = require_profile();
 var { QUESTLOG_VIEW_TYPE, registerQuestLogView } = require_render();
+var { exportMarkdown } = require_export();
 async function hydrateSettingsMirror(plugin) {
   const settings = await loadSettings(plugin);
   const prof = await profile.loadProfile(plugin);
@@ -5265,6 +5476,33 @@ async function persistSettingsMirror(plugin) {
   }
   plugin._qlMirrorSig = mirrorSig(plugin);
 }
+var ResetConfirmModal = class extends Modal {
+  constructor(app, resolve) {
+    super(app);
+    this._resolve = resolve;
+  }
+  onOpen() {
+    const box = this.contentEl.createEl("div", { cls: "quest-modal delete-confirm-modal ql-modal" });
+    box.createEl("h2", { text: "Reset all Quest Log data?" });
+    box.createEl("p", {
+      text: "Every quest, habit, skill and hero stat is deleted. This cannot be undone."
+    });
+    const row = box.createEl("div", { cls: "delete-confirm-buttons" });
+    const cancel = row.createEl("button", { text: "Cancel", cls: "quest-modal-cancel-btn" });
+    const confirm = row.createEl("button", { text: "Reset", cls: "delete-confirm-btn" });
+    cancel.addEventListener("click", () => {
+      this._resolve(false);
+      this.close();
+    });
+    confirm.addEventListener("click", () => {
+      this._resolve(true);
+      this.close();
+    });
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var QuestLogPlugin = class extends Plugin {
   async onload() {
     this._levelCache = null;
@@ -5385,6 +5623,41 @@ var QuestLogPlugin = class extends Plugin {
     }
     new (require("obsidian")).Notice("Quest Log view is not ready yet; try again.");
     return false;
+  }
+  /**
+   * Settings -> Export: write markdown sidecars for every domain into the configured
+   * vault folders. Explicit only; normal mutations never touch notes.
+   */
+  async exportMarkdown() {
+    const result = await exportMarkdown(this);
+    new Notice(`Quest Log: exported ${result.files} markdown files.`);
+    return result;
+  }
+  /** Settings -> Danger Zone: wipe every domain behind a confirm modal. */
+  async resetAllData() {
+    const confirmed = await new Promise((resolve) => {
+      new ResetConfirmModal(this.app, resolve).open();
+    });
+    if (!confirmed) return false;
+    this.settings = {
+      ...DEFAULT_SETTINGS,
+      heroName: "Hero",
+      currentXp: 0,
+      questsCompleted: 0,
+      coins: 0,
+      rewards: [],
+      quests: [],
+      completedQuests: [],
+      habits: [],
+      completedHabits: [],
+      skills: []
+    };
+    await this.saveSettings();
+    await this.loadSettings();
+    this.invalidateLevelCache();
+    this.refreshOpenViews();
+    new Notice("Quest Log: all data reset.");
+    return true;
   }
   /** Obsidian calls this when it detects data.json changed on disk (Sync etc.). Same debounce-free content check. */
   async onExternalSettingsChange() {

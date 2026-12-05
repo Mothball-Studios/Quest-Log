@@ -1,9 +1,9 @@
 {
   "id": "quest-log",
   "name": "Quest Log",
-  "version": "0.6.54",
-  "minAppVersion": "0.15.0",
-  "description": "RPG style quest log to track your tasks as quests.",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.7",
+  "description": "Track tasks as quests, earn XP, level up, and build skills in an RPG-style log.",
   "author": "m1n1m0th",
   "authorUrl": "https://github.com/m1n1m0th42",
   "isDesktopOnly": false

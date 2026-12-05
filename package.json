@@ -1,15 +1,20 @@
 {
   "name": "quest-log",
-  "version": "0.6.54",
-  "private": true,
-  "description": "Obsidian Quest Log plugin (modular source). Durable git tree: /workspace/Quest-Log-src. Ship copies only main.js/styles.css/manifest.json into vault plugin; never touches data.json.",
+  "version": "1.0.0",
+  "private": false,
+  "description": "RPG-style quest log for Obsidian: track tasks as quests, earn XP, level up, build skills.",
   "scripts": {
     "build": "esbuild src/main.js --bundle --outfile=main.js --external:obsidian --format=cjs --platform=node",
     "build:next": "esbuild src/main.js --bundle --outfile=main.js.next --external:obsidian --format=cjs --platform=node",
     "test": "node --test test/",
-    "ship": "bash scripts/ship.sh"
+    "ship": "bash scripts/ship.sh",
+    "test:dom": "node tests/smoke.cjs",
+    "test:e2e": "python3 tests/e2e_obsidian.py",
+    "shots": "python3 tests/capture_shots.py"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
-  }
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.1.0"
+  },
+  "license": "GPL-3.0-or-later"
 }
