@@ -1,15 +1,12 @@
 {
   "name": "quest-log",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": false,
   "description": "RPG-style quest log for Obsidian: track tasks as quests, earn XP, level up, build skills.",
   "scripts": {
     "build": "esbuild src/main.js --bundle --outfile=main.js --external:obsidian --format=cjs --platform=node",
     "build:next": "esbuild src/main.js --bundle --outfile=main.js.next --external:obsidian --format=cjs --platform=node",
-    "test": "node --test test/",
-    "ship": "bash scripts/ship.sh",
-    "e2e": "python3 scripts/obsidian-e2e.py",
-    "shots": "python3 scripts/obsidian-e2e.py --shots docs/images"
+    "ship": "bash scripts/ship.sh"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

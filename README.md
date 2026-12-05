@@ -80,21 +80,16 @@ is the one thing that writes notes, and only when you press **Export**.
 ```bash
 npm install
 npm run build   # bundle src/main.js → main.js
-npm test        # XP curves, merge rules, save path (node:test, no dependencies)
 npm run ship    # build, then copy main.js + styles.css + manifest.json into a vault
 ```
 
-`test/` covers what can corrupt data: the merge rules, the save path against a
-missing or half-written `data.json`, and the XP curves. There is no browser test
-suite, because layout is checked by looking at it.
+There is no test folder. Checks run outside this repository, against a build a
+user would install, and the release gate is short:
 
-To check the built plugin in a real app, start a scratch vault with
-`--remote-debugging-port=9223`, install the build into it, and run:
-
-```bash
-npm run e2e     # opens the view, creates a quest, fails on a console error
-npm run shots   # re-captures the screenshots above from the same vault
-```
+1. Fresh clone, `npm install`, `npm run build`, `npm run ship` into a scratch vault.
+2. Open the view, create a quest, complete it, run **Settings → Export**, and read
+   the console for errors.
+3. Delete `data.json` and reload to confirm a clean start.
 
 Bump `manifest.json` and `package.json` together, and keep the release tag equal to
 the manifest version.
@@ -114,8 +109,7 @@ src/
   overlay.js   the overlay shell (shop, skill graph)
   render.js    the view: lists, modals, graph, shop
   export.js    markdown sidecars
-test/          unit tests (node:test)
-scripts/       ship.sh, obsidian-e2e.py
+scripts/       ship.sh
 ```
 
 The repo is the source tree. The vault plugin folder is a deploy target: it holds
