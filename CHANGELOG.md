@@ -4,6 +4,24 @@ Newest first. Versions follow [SemVer](https://semver.org/); the release tag mus
 match `manifest.json`. Design notes and iteration history live with the project's
 vault documents.
 
+## 1.0.1 — 2026-12-05
+
+Right-sized the repository. The release shipped process files and a second test
+suite that this project has not earned, and the changelog claimed them as
+features.
+
+**Removed** `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the issue
+forms, and the pull request template. One maintainer, no community, no network
+surface: those files were promises with no process behind them. Contribution
+guidance is one paragraph in the README.
+
+**Removed** the jsdom DOM suite. It re-proved flows the real-app E2E already
+walks, and jsdom cannot see layout, which is the only thing the unit suite misses.
+Kept: the 20 `node:test` cases on merge, save path and XP, and the E2E.
+
+**Changed** README rewritten for someone who wants to install and use the plugin,
+not for a release checklist. Two screenshots instead of four.
+
 ## 1.0.0 — 2026-12-04
 
 First public release.
@@ -24,22 +42,14 @@ the modular split. Both are implemented now; Reset sits behind a confirm modal
 and then rebuilds the mirror from defaults.
 
 **Added — release surface.** A real README with screenshots, `docs/images/`,
-`versions.json`, CI (unit + DOM suites on every push and PR), and a tag-driven
-release workflow that builds, tests, attests and drafts a GitHub release with
-`main.js`, `manifest.json` and `styles.css`. Issue forms, PR template,
-CONTRIBUTING, SECURITY and the Contributor Covenant are in place for the
-community directory submission.
+`versions.json`, CI (unit tests on every push and PR), and a tag-driven release
+workflow that builds, tests, attests and drafts a GitHub release with `main.js`,
+`manifest.json` and `styles.css`.
 
-**Added — a DOM test suite (`tests/`, `npm run test:dom`).** 17 cases driving the
-real bundle against a stub Obsidian runtime and jsdom: fresh install, legacy
-migration, domain CRUD, the view, quest/habit XP flows, overlay shell open/close/
-reopen, external-change adoption, three-way merge on save, export and reset. The
-existing 20 unit tests are unchanged and still run under `npm test`.
-
-**Added — a real-app E2E (`npm run test:e2e`).** Loads the built plugin in a
-scratch Obsidian over the DevTools protocol, opens the view, creates a quest, and
-fails on any console error. It is what caught the stale bundle the vault had been
-running.
+**Added — a real-app E2E (`npm run e2e`).** `scripts/obsidian-e2e.py` loads the
+built plugin in a scratch Obsidian over the DevTools protocol, opens the view,
+creates a quest, and fails on any console error. It is what caught the stale
+bundle the vault had been running.
 
 **Changed — `minAppVersion` is 1.5.7, not 0.15.0.** The plugin overrides
 `Plugin.onExternalSettingsChange`, dated to 1.5.7 in the API changelog; the old

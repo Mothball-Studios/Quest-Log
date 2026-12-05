@@ -18,22 +18,19 @@ desktop and mobile.
 - **Levels and coins.** XP fills a hero bar; each level-up pays a coin bonus and
   shows a level-up card.
 - **Habits.** Check one off for XP, or mark it failed and lose the same XP (never
-  below zero). No streaks to break; just the day's answer.
+  below zero).
 - **Skills.** A parallel XP track with its own curve and a radar graph. Attach
   quests and habits to a skill and their XP flows into it.
 - **Completed archive.** Finished quests move out of the list instead of vanishing.
-- **Rewards shop** (optional). Coins earned from quests and level-ups buy rewards
-  you define, at prices you set.
+- **Rewards shop** (optional). Coins from quests and level-ups buy rewards you
+  define, at prices you set.
 - **Live sync.** If `data.json` changes under you (phone, laptop, a sync service, an
   editor), the open view reloads in place. If you were mid-edit, the save
   three-way merges instead of clobbering the other side.
 - **Markdown export.** Settings → Export writes quests, habits, skills, completed
-  quests and a user profile into folders you choose, with YAML frontmatter, so the
-  log is greppable and backed up like the rest of the vault.
+  quests and a user profile into folders you choose, with YAML frontmatter.
 
-| Habits | Rewards shop | Create a quest |
-| --- | --- | --- |
-| ![Habits](docs/images/habits.png) | ![Rewards shop](docs/images/rewards-shop.png) | ![Create quest](docs/images/create-quest.png) |
+![Rewards shop](docs/images/rewards-shop.png)
 
 ## Install
 
@@ -82,24 +79,25 @@ is the one thing that writes notes, and only when you press **Export**.
 
 ```bash
 npm install
-npm run build    # bundle src/main.js → main.js (CJS, external: obsidian)
-npm run ship     # build, then copy main.js + styles.css + manifest.json into the vault plugin folder
-npm test         # unit suite: XP curves, merge rules, save path (node:test, no deps)
-npm run test:dom # DOM suite: real bundle against a stub Obsidian + jsdom (17 cases)
+npm run build   # bundle src/main.js → main.js
+npm test        # XP curves, merge rules, save path (node:test, no dependencies)
+npm run ship    # build, then copy main.js + styles.css + manifest.json into a vault
 ```
 
-`npm run test:dom` drives the actual plugin code: migration, CRUD, the view, the
-overlay shell, live-sync adoption and three-way merge, markdown export and reset.
+`test/` covers what can corrupt data: the merge rules, the save path against a
+missing or half-written `data.json`, and the XP curves. There is no browser test
+suite, because layout is checked by looking at it.
 
-There is also an end-to-end check that runs the plugin inside a real Obsidian over
-the DevTools protocol:
+To check the built plugin in a real app, start a scratch vault with
+`--remote-debugging-port=9223`, install the build into it, and run:
 
 ```bash
-npm run test:e2e   # opens the view, creates a quest, fails on console errors
-npm run shots      # re-captures docs/images from the demo vault
+npm run e2e     # opens the view, creates a quest, fails on a console error
+npm run shots   # re-captures the screenshots above from the same vault
 ```
 
-See [tests/README.md](tests/README.md) for the scratch-vault setup.
+Bump `manifest.json` and `package.json` together, and keep the release tag equal to
+the manifest version.
 
 ### Layout
 
@@ -117,8 +115,7 @@ src/
   render.js    the view: lists, modals, graph, shop
   export.js    markdown sidecars
 test/          unit tests (node:test)
-tests/         DOM suite, Obsidian stub, real-app E2E
-scripts/       ship.sh
+scripts/       ship.sh, obsidian-e2e.py
 ```
 
 The repo is the source tree. The vault plugin folder is a deploy target: it holds
@@ -127,9 +124,8 @@ never the git root.
 
 ## Contributing
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Bump
-`manifest.json` and `package.json` together on every push, and keep the release tag
-equal to the manifest version.
+One maintainer, part time. Bug reports and ideas are welcome as issues; open one
+before sending a large pull request so we can agree on the shape first.
 
 ## License
 
