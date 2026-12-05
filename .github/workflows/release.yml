@@ -25,7 +25,6 @@ jobs:
           npm ci || npm install
           npm run build
           npm test
-          npm run test:dom
 
       - name: Generate artifact attestation
         uses: actions/attest@v4

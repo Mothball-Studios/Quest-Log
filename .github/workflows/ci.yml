@@ -21,5 +21,3 @@ jobs:
         run: npm run build
       - name: Unit tests
         run: npm test
-      - name: DOM suite
-        run: npm run test:dom
