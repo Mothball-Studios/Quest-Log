@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-label="cand-b">
   <rect width="1200" height="400" fill="#0D1015"/>
-  <text x="560" y="147" text-anchor="middle" fill="#EEF1F5" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="64" font-weight="700" letter-spacing="-1.5">Quest Log</text>
-  <rect x="472.5" y="177" width="175" height="4" rx="2" fill="#F0B232"/>
-  <text x="560" y="221" text-anchor="middle" fill="#8C97A6" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="27">Turn the list into a campaign</text>
-  <text x="560" y="263" text-anchor="middle" fill="#6D7887" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="19">Habits, skills, a rewards shop.</text>
-  <text x="560" y="307" text-anchor="middle" fill="#7C8797" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">obsidian plugin · 1.0.3</text>
-  <g transform="translate(860 112) scale(2.75)">
+  <text x="300" y="147" text-anchor="middle" fill="#EEF1F5" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="64" font-weight="700" letter-spacing="-1.5">Quest Log</text>
+  <rect x="212.5" y="177" width="175" height="4" rx="2" fill="#F0B232"/>
+  <text x="300" y="221" text-anchor="middle" fill="#8C97A6" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="27">Turn the list into a campaign</text>
+  <text x="300" y="263" text-anchor="middle" fill="#6D7887" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="19">Habits, skills, a rewards shop.</text>
+  <text x="300" y="307" text-anchor="middle" fill="#7C8797" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">obsidian plugin · 1.0.3</text>
+  <g transform="translate(780 80) scale(3.75)">
     <rect x="1" y="1" width="62" height="62" rx="14" fill="#12151B"/>
     <path d="M15 10h34a2 2 0 0 1 2 2v40L32 43 13 52V12a2 2 0 0 1 2-2z" fill="#8B5CF6"/>
     <path d="M32 19v12.5" stroke="#12151B" stroke-width="6.2" stroke-linecap="round"/>
