@@ -2515,8 +2515,7 @@ var require_render = __commonJS({
           fill.style.backgroundColor = color;
           fill.style.boxShadow = `0 0 6px ${color}`;
           const thumb = track.createEl("div", { cls: "custom-slider-thumb" });
-          thumb.style.backgroundColor = color;
-          thumb.style.boxShadow = `0 0 8px ${color}`;
+          thumb.style.color = color;
           const valueLabel = group.createEl("span", {
             text: labels[initialValue - 1],
             cls: "quest-slider-value"

@@ -1,6 +1,6 @@
 {
   "name": "quest-log",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": false,
   "description": "RPG-style quest log for Obsidian: track tasks as quests, earn XP, level up, build skills.",
   "scripts": {

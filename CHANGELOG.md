@@ -4,6 +4,20 @@ Newest first. Versions follow [SemVer](https://semver.org/); the release tag mus
 match `manifest.json`. Design notes and iteration history live with the project's
 vault documents.
 
+## 1.0.3 — 2026-12-05
+
+Addresses the directory's CSS lint. No behavior change.
+
+**Fixed:** all 117 `!important` flags are gone. Each rule that used one now wins by
+selector weight instead (its last class repeated, or the plugin container as a
+prefix), which is what the flag was buying without the lint warning or the
+specificity arms race. Comments and rule order are unchanged.
+
+**Fixed:** the two partial-support features. `text-decoration-color` is dropped
+(the underline keeps its inherited color), and the slider thumb's star is drawn
+as the same glyph the track markers already use instead of a `clip-path` polygon,
+so no mask or clip support is required.
+
 ## 1.0.2 — 2026-12-05
 
 No behavior change. The plugin is the same binary apart from the version string.
