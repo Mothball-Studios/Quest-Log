@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Quest Log mark, solid bookmark">
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#12151B"/>
+  <path d="M15 10h34a2 2 0 0 1 2 2v40L32 43 13 52V12a2 2 0 0 1 2-2z" fill="#8B5CF6"/>
+  <path d="M32 19v12.5" stroke="#12151B" stroke-width="6.2" stroke-linecap="round"/>
+  <circle cx="32" cy="38.5" r="3.1" fill="#12151B"/>
+</svg>

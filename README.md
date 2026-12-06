@@ -1,5 +1,7 @@
 # Quest Log for Obsidian
 
+![Quest Log](docs/brand/banner.png)
+
 Track your tasks as quests. Give each one a difficulty, an urgency and an impact,
 earn XP, level up, and build the skills the work actually trains. Habits work the
 same way, and an optional rewards shop turns coins into things you actually want.
