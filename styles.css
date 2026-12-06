@@ -117,7 +117,7 @@
 }
 
 /* Shared Buttons */
-.ql-btn {
+.ql-btn.ql-btn {
   padding: 10px 20px;
   border-radius: 8px;
   cursor: pointer;
@@ -130,7 +130,7 @@
   transition: background-color 0.15s ease;
   border: none;
   outline: none;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 .ql-btn-secondary {
   background-color: var(--ql-border, #2a2a2a);
@@ -294,11 +294,10 @@
   padding: 0 4px 8px 4px;
 }
 
-.topbar-hamburger,
-.topbar-settings {
-  background: none !important;
-  border: none !important;
-  box-shadow: none !important;
+.topbar-hamburger.topbar-hamburger, .topbar-settings.topbar-settings {
+  background: none;
+  border: none;
+  box-shadow: none;
   color: #888;
   cursor: pointer;
   padding: 6px;
@@ -307,15 +306,14 @@
   justify-content: center;
   opacity: 0.6;
   transition: opacity 0.2s ease;
-  border-radius: 0 !important;
-  outline: none !important;
+  border-radius: 0;
+  outline: none;
 }
-.topbar-hamburger:hover,
-.topbar-settings:hover {
+.topbar-hamburger:hover.topbar-hamburger, .topbar-settings:hover.topbar-settings {
   color: #ccc;
   opacity: 1;
-  background: none !important;
-  box-shadow: none !important;
+  background: none;
+  box-shadow: none;
 }
 .topbar-hamburger svg,
 .topbar-settings svg {
@@ -410,7 +408,7 @@
    LEVEL BADGE
    ============================================================ */
 
-.level-badge {
+.level-badge.level-badge {
   background: linear-gradient(135deg, var(--ql-xp-master, #4b6cb7) 0%, #182848 100%);
   width: 60px;
   height: 60px;
@@ -420,8 +418,8 @@
   align-self: center;
   border-radius: 12px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-  flex-shrink: 0 !important;
-  white-space: nowrap !important;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .level-badge h1 {
   margin: 0;
@@ -461,26 +459,25 @@
 .hero-name-container:hover .hero-name-input {
   color: var(--ql-accent, #3b82f6);
   text-decoration: underline;
-  text-decoration-color: #333;
 }
-.hero-name-input {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+.hero-name-input.hero-name-input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
   color: white;
-  font-size: 22px !important;
+  font-size: 22px;
   font-weight: bold;
   min-width: 60px;
   max-width: 100%;
   margin-left: 9px;
-  outline: none !important;
+  outline: none;
   cursor: text;
-  white-space: normal !important;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
-.hero-name-input:focus {
-  border-bottom: 1px solid #555 !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+.hero-name-input:focus.hero-name-input {
+  border-bottom: 1px solid #555;
+  background: rgba(255, 255, 255, 0.05);
 }
 .hero-info div.sub-text {
   margin: 0;
@@ -492,11 +489,11 @@
    XP BAR & INFO
    ============================================================ */
 
-.xp-info {
+.xp-info.xp-info {
   text-align: right;
   align-self: flex-end;
-  flex-shrink: 0 !important;
-  white-space: nowrap !important;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .xp-text {
   margin: 0;
@@ -541,31 +538,30 @@
   margin-top: 2px;
   display: block;
 }
-.quest-log-tabs button {
+.quest-log-tabs button.quest-log-tabs {
   background: none;
   border: none;
   padding-bottom: 10px;
   color: #888;
   cursor: pointer;
   font-weight: bold;
-  box-shadow: none !important;
+  box-shadow: none;
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
 }
-.quest-log-tabs button.active-tab,
-.quest-log-tabs button.active-tab.tab-quests {
-  color: var(--ql-quest, #3b82f6) !important;
+.quest-log-tabs button.active-tab.active-tab, .quest-log-tabs button.active-tab.tab-quests.tab-quests {
+  color: var(--ql-quest, #3b82f6);
   border-bottom: 2px solid var(--ql-quest, #3b82f6);
   border-radius: 0px;
 }
-.quest-log-tabs button.active-tab.tab-habits {
-  color: var(--ql-habit, #a855f7) !important;
+.quest-log-tabs button.active-tab.tab-habits.tab-habits {
+  color: var(--ql-habit, #a855f7);
   border-bottom-color: var(--ql-habit, #a855f7);
 }
-.quest-log-tabs button.active-tab.tab-skills {
-  color: var(--ql-skill, #22c55e) !important;
+.quest-log-tabs button.active-tab.tab-skills.tab-skills {
+  color: var(--ql-skill, #22c55e);
   border-bottom-color: var(--ql-skill, #22c55e);
 }
 
@@ -589,22 +585,20 @@
   justify-content: center;
   transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
-.quest-fab,
-.quest-fab.fab-quests {
-  background-color: var(--ql-quest, #3b82f6) !important;
+.quest-fab.quest-fab, .quest-fab.fab-quests.fab-quests {
+  background-color: var(--ql-quest, #3b82f6);
 }
-.quest-fab.fab-habits {
-  background-color: var(--ql-habit, #a855f7) !important;
+.quest-fab.fab-habits.fab-habits {
+  background-color: var(--ql-habit, #a855f7);
 }
-.quest-fab.fab-skills {
-  background-color: var(--ql-skill, #22c55e) !important;
+.quest-fab.fab-skills.fab-skills {
+  background-color: var(--ql-skill, #22c55e);
 }
-.quest-fab span.fab-icon,
-.quest-log-fab .fab-icon {
+.quest-fab span.fab-icon.fab-icon, .quest-log-fab .fab-icon.fab-icon {
   display: flex;
   padding-top: 0;
-  align-items: center !important;
-  justify-content: center !important;
+  align-items: center;
+  justify-content: center;
 }
 
 
@@ -732,8 +726,19 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition: left 0.05s ease;
-  background-color: inherit;
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+/* Star drawn as a glyph so it needs no clip-path or mask support. */
+.custom-slider-thumb::before {
+  content: "\2605";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  color: inherit;
 }
 
 .quest-slider-value {
@@ -788,10 +793,10 @@
 .quest-modal-cancel-btn:hover {
   background-color: #333;
 }
-.quest-modal-create-btn {
-  background-color: var(--ql-accent, #3b82f6) !important;
-  color: #fff !important;
-  border: none !important;
+.quest-modal-create-btn.quest-modal-create-btn {
+  background-color: var(--ql-accent, #3b82f6);
+  color: #fff;
+  border: none;
   padding: 10px 20px;
   border-radius: 8px;
   cursor: pointer;
@@ -815,14 +820,13 @@
 }
 
 /* Create modal: Cancel → X top-right (same ink/box treatment as detail close) */
-.quest-modal-header .quest-modal-close-btn,
-.quest-modal-header .quest-detail-close-btn {
+.quest-modal-header .quest-modal-close-btn.quest-modal-close-btn, .quest-modal-header .quest-detail-close-btn.quest-detail-close-btn {
   margin-left: auto;
   flex: 0 0 auto;
-  background-color: transparent !important;
+  background-color: transparent;
   color: #c4c9d0;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
   padding: 4px;
   border-radius: 6px;
   display: flex;
@@ -833,9 +837,8 @@
   font-weight: inherit;
   line-height: 1;
 }
-.quest-modal-header .quest-modal-close-btn:hover,
-.quest-modal-header .quest-detail-close-btn:hover {
-  background-color: transparent !important;
+.quest-modal-header .quest-modal-close-btn:hover.quest-modal-close-btn, .quest-modal-header .quest-detail-close-btn:hover.quest-detail-close-btn {
+  background-color: transparent;
   color: var(--ql-danger, #ef4444);
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
 }
@@ -1238,8 +1241,8 @@
 .quest-context .quest-xp-preview-value {
   color: var(--ql-quest, #3b82f6);
 }
-.quest-context .quest-modal-create-btn {
-  background-color: var(--ql-quest, #3b82f6) !important;
+.quest-context .quest-modal-create-btn.quest-modal-create-btn {
+  background-color: var(--ql-quest, #3b82f6);
 }
 .quest-context .quest-modal-create-btn:hover {
   background-color: var(--ql-quest-hover, #2563eb);
@@ -1264,8 +1267,8 @@
 .habit-context .quest-xp-preview-value {
   color: var(--ql-habit, #a855f7);
 }
-.habit-context .quest-modal-create-btn {
-  background-color: var(--ql-habit, #a855f7) !important;
+.habit-context .quest-modal-create-btn.quest-modal-create-btn {
+  background-color: var(--ql-habit, #a855f7);
 }
 .habit-context .quest-modal-create-btn:hover {
   background-color: var(--ql-habit-hover, #9333ea);
@@ -1279,11 +1282,11 @@
 .habit-context .quest-detail-reward .quest-xp-preview-value {
   color: var(--ql-habit, #a855f7);
 }
-.habit-context .quest-detail-complete-btn {
-  background-color: var(--ql-success, #22c55e) !important;
+.habit-context .quest-detail-complete-btn.quest-detail-complete-btn {
+  background-color: var(--ql-success, #22c55e);
 }
-.habit-context .quest-detail-complete-btn:hover {
-  background-color: var(--ql-skill-hover, #16a34a) !important;
+.habit-context .quest-detail-complete-btn:hover.quest-detail-complete-btn {
+  background-color: var(--ql-skill-hover, #16a34a);
 }
 /* Detail + create: attach-skills block (mirrors reward section) */
 .detail-skills-section.quest-detail-reward,
@@ -1324,15 +1327,15 @@
   width: 100%;
 }
 
-.detail-skills-plus-btn {
+.detail-skills-plus-btn.detail-skills-plus-btn {
   position: absolute;
   right: 0;
   top: 50%;
   transform: translateY(-50%);
   flex: 0 0 auto;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   padding: 2px;
   margin: 0;
   color: #c4c9d0;
@@ -1344,9 +1347,9 @@
   line-height: 1;
   z-index: 1;
 }
-.detail-skills-plus-btn:hover {
+.detail-skills-plus-btn:hover.detail-skills-plus-btn {
   color: var(--ql-skill, #22c55e);
-  background: transparent !important;
+  background: transparent;
 }
 .detail-skills-plus-icon {
   display: inline-flex;
@@ -1514,11 +1517,11 @@
 .skills-selector-actions {
   margin-top: auto;
 }
-.skills-selector-select-btn {
-  background-color: var(--ql-skill, #22c55e) !important;
+.skills-selector-select-btn.skills-selector-select-btn {
+  background-color: var(--ql-skill, #22c55e);
 }
-.skills-selector-select-btn:hover {
-  background-color: var(--ql-skill-hover, #16a34a) !important;
+.skills-selector-select-btn:hover.skills-selector-select-btn {
+  background-color: var(--ql-skill-hover, #16a34a);
   box-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
 }
 
@@ -1541,36 +1544,30 @@
   width: 100%;
 }
 /* Skill attach + picker: title+level SAME row. Shared default flex-end; selector band overrides to top pin (0.6.45). */
-.skill-selector-row .detail-skill-attached-title-row,
-.detail-skill-attached-row .detail-skill-attached-title-row,
-.detail-skill-attached-title-row {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: flex-end !important;
+.skill-selector-row .detail-skill-attached-title-row.detail-skill-attached-title-row, .detail-skill-attached-row .detail-skill-attached-title-row.detail-skill-attached-title-row, .detail-skill-attached-title-row.detail-skill-attached-title-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
   width: 100%;
 }
-.skill-selector-row .detail-skill-attached-title,
-.detail-skill-attached-row .detail-skill-attached-title,
-.detail-skill-attached-title {
+.skill-selector-row .detail-skill-attached-title.detail-skill-attached-title, .detail-skill-attached-row .detail-skill-attached-title.detail-skill-attached-title, .detail-skill-attached-title.detail-skill-attached-title {
   flex: 1 1 auto;
   min-width: 0;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: unset !important;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
   word-wrap: break-word;
   overflow-wrap: anywhere;
   font-weight: 600;
   color: #eee;
   line-height: 1.25;
 }
-.skill-selector-row .detail-skill-attached-level,
-.detail-skill-attached-row .detail-skill-attached-level,
-.detail-skill-attached-level {
+.skill-selector-row .detail-skill-attached-level.detail-skill-attached-level, .detail-skill-attached-row .detail-skill-attached-level.detail-skill-attached-level, .detail-skill-attached-level.detail-skill-attached-level {
   flex: 0 0 auto;
-  align-self: flex-end !important;
+  align-self: flex-end;
   font-size: 11px;
   font-weight: 700;
   color: var(--ql-skill, #22c55e);
@@ -1621,18 +1618,14 @@
   min-height: 0;
 }
 /* Top band = title | level only (same row / same Y). Content-sized; do NOT flex-grow. */
-.skill-selector-row .detail-skill-attached-title-row.skill-selector-band,
-.skills-selector-row .detail-skill-attached-title-row.skill-selector-band,
-.skill-selector-row .skill-selector-band,
-.skills-selector-row .skill-selector-band {
+.skill-selector-row .detail-skill-attached-title-row.skill-selector-band.skill-selector-band, .skills-selector-row .detail-skill-attached-title-row.skill-selector-band.skill-selector-band, .skill-selector-row .skill-selector-band.skill-selector-band, .skills-selector-row .skill-selector-band.skill-selector-band {
   flex: 0 0 auto;
   align-self: stretch;
-  align-items: flex-start !important; /* override shared flex-end */
+  align-items: flex-start; /* override shared flex-end */
 }
 /* Level pinned to top-right of band — in line with title, never with desc. */
-.skill-selector-row .skill-selector-band > .detail-skill-attached-level,
-.skills-selector-row .skill-selector-band > .detail-skill-attached-level {
-  align-self: flex-start !important;
+.skill-selector-row .skill-selector-band > .detail-skill-attached-level.detail-skill-attached-level, .skills-selector-row .skill-selector-band > .detail-skill-attached-level.detail-skill-attached-level {
+  align-self: flex-start;
 }
 /* Pin XP bar to bottom of picker/attached block body (title|level + XP only). */
 .skill-selector-row .linked-selector-row-body > .skill-xp-bar,
@@ -1693,11 +1686,7 @@
 }
 /* Detach on attached quest/habit rows (skill details + creation):
    28×28 hit area, bare X only — no border or background block */
-.detail-linked-row-remove,
-.detail-linked-row-remove:hover,
-.detail-linked-row-remove:focus,
-.detail-linked-row-remove:focus-visible,
-.detail-linked-row-remove:active {
+.detail-linked-row-remove.detail-linked-row-remove, .detail-linked-row-remove:hover.detail-linked-row-remove, .detail-linked-row-remove:focus.detail-linked-row-remove, .detail-linked-row-remove:focus-visible.detail-linked-row-remove, .detail-linked-row-remove:active.detail-linked-row-remove {
   flex: 0 0 auto;
   margin-left: 8px;
   display: inline-flex;
@@ -1706,14 +1695,14 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: none !important;
+  border: none;
   border-radius: 0;
-  background: transparent !important;
-  background-color: transparent !important;
+  background: transparent;
+  background-color: transparent;
   cursor: pointer;
   box-sizing: border-box;
   line-height: 1;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 .detail-linked-row-remove {
   color: #c4c9d0;
@@ -1818,18 +1807,18 @@
   width: 12px;
   height: 12px;
 }
-.quest-selector-select-btn {
-  background-color: var(--ql-quest, #3b82f6) !important;
+.quest-selector-select-btn.quest-selector-select-btn {
+  background-color: var(--ql-quest, #3b82f6);
 }
-.quest-selector-select-btn:hover {
-  background-color: var(--ql-quest-hover, #2563eb) !important;
+.quest-selector-select-btn:hover.quest-selector-select-btn {
+  background-color: var(--ql-quest-hover, #2563eb);
   box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
 }
-.habit-selector-select-btn {
-  background-color: var(--ql-habit, #a855f7) !important;
+.habit-selector-select-btn.habit-selector-select-btn {
+  background-color: var(--ql-habit, #a855f7);
 }
-.habit-selector-select-btn:hover {
-  background-color: var(--ql-habit-hover, #9333ea) !important;
+.habit-selector-select-btn:hover.habit-selector-select-btn {
+  background-color: var(--ql-habit-hover, #9333ea);
   box-shadow: 0 0 12px rgba(168, 85, 247, 0.5);
 }
 
@@ -1860,12 +1849,12 @@
 }
 
 /* Icon-only Close when parked in the header action row (matches trash / open note) */
-.quest-detail-btn-group .quest-detail-close-btn {
+.quest-detail-btn-group .quest-detail-close-btn.quest-detail-close-btn {
   flex: 0 0 auto;
-  background-color: transparent !important;
+  background-color: transparent;
   color: #c4c9d0;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
   padding: 4px;
   border-radius: 6px;
   display: flex;
@@ -1875,8 +1864,8 @@
   font-weight: inherit;
   line-height: 1;
 }
-.quest-detail-btn-group .quest-detail-close-btn:hover {
-  background-color: transparent !important;
+.quest-detail-btn-group .quest-detail-close-btn:hover.quest-detail-close-btn {
+  background-color: transparent;
   color: var(--ql-danger, #ef4444);
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
 }
@@ -1894,11 +1883,11 @@
   height: var(--icon-size, calc(24px * 16 / 14));
 }
 
-.quest-detail-delete-btn {
-  background-color: transparent !important;
+.quest-detail-delete-btn.quest-detail-delete-btn {
+  background-color: transparent;
   color: #888;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
   padding: 4px;
   border-radius: 6px;
   cursor: pointer;
@@ -1916,11 +1905,11 @@
   transform: translateX(-3px);
 }
 
-.quest-detail-open-btn {
-  background-color: transparent !important;
+.quest-detail-open-btn.quest-detail-open-btn {
+  background-color: transparent;
   color: #888;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
   padding: 4px;
   border-radius: 6px;
   cursor: pointer;
@@ -1942,11 +1931,11 @@
   display: none;
 }
 
-.quest-detail-complete-btn {
+.quest-detail-complete-btn.quest-detail-complete-btn {
   flex: 1;
-  background-color: var(--ql-success, #22c55e) !important;
-  color: #fff !important;
-  border: none !important;
+  background-color: var(--ql-success, #22c55e);
+  color: #fff;
+  border: none;
   padding: 10px 20px;
   border-radius: 8px;
   cursor: pointer;
@@ -1997,16 +1986,16 @@
   gap: 10px;
 }
 
-.completed-back-btn {
-  background: none !important;
-  border: none !important;
-  box-shadow: none !important;
+.completed-back-btn.completed-back-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
   color: var(--ql-accent, #3b82f6);
   cursor: pointer;
   font-size: 13px;
   font-weight: bold;
   padding: 4px 0;
-  outline: none !important;
+  outline: none;
 }
 .completed-back-btn:hover {
   color: #7aa3ff;
@@ -2126,10 +2115,10 @@
   margin-top: 0;
 }
 
-.habit-complete-btn {
-  background-color: var(--ql-success, #22c55e) !important;
-  color: #fff !important;
-  border: none !important;
+.habit-complete-btn.habit-complete-btn {
+  background-color: var(--ql-success, #22c55e);
+  color: #fff;
+  border: none;
   padding: 8px 16px;
   border-radius: 8px;
   cursor: pointer;
@@ -2144,10 +2133,10 @@
   box-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
 }
 
-.habit-fail-btn {
-  background-color: var(--ql-danger, #ef4444) !important;
-  color: #fff !important;
-  border: none !important;
+.habit-fail-btn.habit-fail-btn {
+  background-color: var(--ql-danger, #ef4444);
+  color: #fff;
+  border: none;
   padding: 8px 16px;
   border-radius: 8px;
   cursor: pointer;
@@ -2185,16 +2174,16 @@
 }
 
 /* Habit list Fail|Complete — right of desc; 2:1 rects 56×28 (match .quest-complete-btn) */
-.habit-complete-btn-mini {
+.habit-complete-btn-mini.habit-complete-btn-mini {
   flex: 0 0 auto;
   box-sizing: border-box;
   width: 56px;
   height: 28px;
   min-width: 56px;
   min-height: 28px;
-  background-color: var(--ql-success, #22c55e) !important;
-  color: #fff !important;
-  border: none !important;
+  background-color: var(--ql-success, #22c55e);
+  color: #fff;
+  border: none;
   padding: 0;
   border-radius: 4px;
   cursor: pointer;
@@ -2207,16 +2196,16 @@
   box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
 }
 
-.habit-fail-btn-mini {
+.habit-fail-btn-mini.habit-fail-btn-mini {
   flex: 0 0 auto;
   box-sizing: border-box;
   width: 56px;
   height: 28px;
   min-width: 56px;
   min-height: 28px;
-  background-color: var(--ql-danger, #ef4444) !important;
-  color: #fff !important;
-  border: none !important;
+  background-color: var(--ql-danger, #ef4444);
+  color: #fff;
+  border: none;
   padding: 0;
   border-radius: 4px;
   cursor: pointer;
@@ -2235,16 +2224,16 @@
 }
 
 /* Quest list complete — 2:1 rect matching Habits complete (56×28) */
-.quest-complete-btn {
+.quest-complete-btn.quest-complete-btn {
   flex: 0 0 auto;
   box-sizing: border-box;
   width: 56px;
   height: 28px;
   min-width: 56px;
   min-height: 28px;
-  background-color: var(--ql-success, #22c55e) !important;
-  color: #fff !important;
-  border: none !important;
+  background-color: var(--ql-success, #22c55e);
+  color: #fff;
+  border: none;
   padding: 0;
   border-radius: 4px;
   cursor: pointer;
@@ -2292,10 +2281,10 @@
   flex: 1;
 }
 
-.habit-detail-title-delete {
-  background: none !important;
-  border: none !important;
-  box-shadow: none !important;
+.habit-detail-title-delete.habit-detail-title-delete {
+  background: none;
+  border: none;
+  box-shadow: none;
   color: #888;
   cursor: pointer;
   padding: 6px;
@@ -2388,17 +2377,15 @@
 }
 /* Top band = title | level only (same row / same Y). Content-sized at top;
    do NOT flex-grow — free space becomes margin above the XP bar. */
-.skill-block > .skill-block-band,
-.skill-block > .detail-skill-attached-title-row.skill-block-band {
+.skill-block > .skill-block-band.skill-block-band, .skill-block > .detail-skill-attached-title-row.skill-block-band.skill-block-band {
   flex: 0 0 auto;
   align-self: stretch;
   /* Override shared title-row flex-end (selector/details keep bottom-align). */
-  align-items: flex-start !important;
+  align-items: flex-start;
 }
 /* Level pinned to top-right of band — in line with title, never with desc. */
-.skill-block > .skill-block-band > .detail-skill-attached-level,
-.skill-block > .detail-skill-attached-title-row.skill-block-band > .detail-skill-attached-level {
-  align-self: flex-start !important;
+.skill-block > .skill-block-band > .detail-skill-attached-level.detail-skill-attached-level, .skill-block > .detail-skill-attached-title-row.skill-block-band > .detail-skill-attached-level.detail-skill-attached-level {
+  align-self: flex-start;
 }
 /* Pin XP bar to the bottom edge of every .skill-block (with or without desc).
    Gap between top band/desc and XP bar is OK when a neighbor has a desc. */
@@ -2409,7 +2396,7 @@
   align-self: stretch;
 }
 /* Main Skills tab: title is a flex row child of the band (beside level). */
-.skill-block .detail-skill-attached-title {
+.skill-block .detail-skill-attached-title.detail-skill-attached-title {
   display: block;
   font-size: 14px;
   font-weight: bold;
@@ -2419,9 +2406,9 @@
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: unset !important;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
   overflow-wrap: anywhere;
   word-wrap: break-word;
   line-height: 1.25;
@@ -2463,8 +2450,8 @@
 .skill-context .quest-xp-preview-value {
   color: var(--ql-skill, #22c55e);
 }
-.skill-context .quest-modal-create-btn {
-  background-color: var(--ql-skill, #22c55e) !important;
+.skill-context .quest-modal-create-btn.quest-modal-create-btn {
+  background-color: var(--ql-skill, #22c55e);
 }
 .skill-context .quest-modal-create-btn:hover {
   background-color: var(--ql-skill-hover, #16a34a);
@@ -2566,11 +2553,11 @@
 }
 
 /* Legendary button */
-.quest-detail-legendary-btn {
+.quest-detail-legendary-btn.quest-detail-legendary-btn {
   flex: 1;
-  background-color: #f59e0b !important;
-  color: #fff !important;
-  border: none !important;
+  background-color: #f59e0b;
+  color: #fff;
+  border: none;
   padding: 10px 20px;
   border-radius: 8px;
   cursor: pointer;
@@ -2581,8 +2568,8 @@
   justify-content: center;
   gap: 6px;
 }
-.quest-detail-legendary-btn:hover {
-  background-color: #d97706 !important;
+.quest-detail-legendary-btn:hover.quest-detail-legendary-btn {
+  background-color: #d97706;
   box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
 }
 
@@ -2665,11 +2652,11 @@
   gap: 12px;
 }
 
-.delete-confirm-btn {
+.delete-confirm-btn.delete-confirm-btn {
   flex: 1;
-  background-color: var(--ql-danger, #ef4444) !important;
-  color: #fff !important;
-  border: none !important;
+  background-color: var(--ql-danger, #ef4444);
+  color: #fff;
+  border: none;
   padding: 10px 20px;
   border-radius: 8px;
   cursor: pointer;
@@ -2680,8 +2667,8 @@
   justify-content: center;
   gap: 6px;
 }
-.delete-confirm-btn:hover {
-  background-color: #dc2626 !important;
+.delete-confirm-btn:hover.delete-confirm-btn {
+  background-color: #dc2626;
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
 }
 
@@ -3131,11 +3118,11 @@
 }
 
 /* Empty checkbox icon button - transparent box, visible icon like trashcan */
-.skill-graph-picker-icon-btn {
-  background-color: transparent !important;
+.skill-graph-picker-icon-btn.skill-graph-picker-icon-btn {
+  background-color: transparent;
   color: #888;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
   padding: 4px;
   border-radius: 6px;
   cursor: pointer;
@@ -3761,9 +3748,9 @@
 .quest-log-fab {
   z-index: 60; /* above shop list content */
 }
-.fab-shop {
-  background: linear-gradient(135deg, #ffd700, #ff8c00) !important;
-  color: var(--ql-bg, #1a1a1c) !important;
+.fab-shop.fab-shop {
+  background: linear-gradient(135deg, #ffd700, #ff8c00);
+  color: var(--ql-bg, #1a1a1c);
 }
 
 .fab-shop:hover {
