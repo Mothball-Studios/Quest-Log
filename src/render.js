@@ -1,6 +1,6 @@
 /**
  * Quest Log — ItemView UI (W6).
- * Ported from 0.5.5 _QuestLogView. Domain reads via loadDomain (data.json) / plugin.settings mirror.
+ * Ported from 0.5.5 QuestLogView. Domain reads via loadDomain (data.json) / plugin.settings mirror.
  * Mutations via plugin.saveSettings (persistSettingsMirror → domain modules) or domain facades.
  * MUST NOT call saveDomain / writeJsonAtomic / writeAtomic for live state from this file.
  * Markdown sidecar writes are stubbed no-ops for modular v1.
@@ -12,20 +12,9 @@ const { createOverlayShell } = require("./overlay");
 const profile = require("./profile");
 const skills = require("./skills");
 const quests = require("./quests");
+const xp = require("./xp");
 
 const QUESTLOG_VIEW_TYPE = "quest-log-view";
-
-async function loadSnapshot(plugin) {
-  return {
-    settings: await loadDomain(plugin, "settings"),
-    profile: await loadDomain(plugin, "profile"),
-    quests: await loadDomain(plugin, "active_quests"),
-    completedQuests: await loadDomain(plugin, "completed_quests"),
-    habits: await loadDomain(plugin, "habits"),
-    completedHabits: await loadDomain(plugin, "completed_habits"),
-    skills: await loadDomain(plugin, "skills"),
-  };
-}
 
 function registerQuestLogView(plugin, obsidian) {
   const { QuestLogView } = createRenderModule(obsidian);
@@ -37,165 +26,19 @@ function createRenderModule(obsidianNS) {
   const { ItemView, Notice, setIcon } = obsidianNS;
   // Never assign onto obsidianNS.setIcon — Obsidian exports it as getter-only.
 
-  // esbuild helpers kept as no-ops / identity so ported bodies stay intact
-  function __name(fn, _n) { return fn; }
-  function __publicField(obj, key, val) { obj[key] = val; return val; }
-
 
 /** Markdown sidecars are not written by this plugin version: data.json is the only store. */
 
 
-var _Xp = class _Xp {
-  static getXpMultiplier(difficulty) {
-    return profile.getXpMultiplier(difficulty);
-  }
-  static getXpForLvl(lvl, difficulty = 10) {
-    return profile.getXpForLvl(lvl, difficulty);
-  }
-  static getLevel(currentXp, difficulty = 10) {
-    return profile.getLevel(currentXp, difficulty);
-  }
-  static xpProgress(level, xp, difficulty = 10) {
-    // Always derive level from xp + userDifficulty curve (same class of bug as
-    // getSkillXpProgress). Ignore caller-passed level — profile.getLevel used
-    // to return lo (off-by-one vs this band math) and any stale value would
-    // push into > xpNeeded → full bar + wrong "X / Y" text.
-    const derivedLevel = this.getLevel(xp, difficulty);
-    const xpFromPrev = this.getXpForLvl(derivedLevel - 1, difficulty);
-    const xpForNext = this.getXpForLvl(derivedLevel, difficulty);
-    const xpNeeded = Math.max(0, xpForNext - xpFromPrev);
-    const rawProgress = (xp || 0) - xpFromPrev;
-    const into = xpNeeded > 0 ? Math.min(xpNeeded, Math.max(0, rawProgress)) : 0;
-    // Continuous % (not Math.round): integer % stepped the master bar at high
-    // levels — e.g. ~7k quest XP is <<1% of a wide band, so fill sat until a
-    // whole-percent threshold then jumped. Sub-percent precision keeps width
-    // tracking into/xpNeeded; CSS accepts fractional %.
-    const pct = xpNeeded > 0 ? Math.min(100, Math.max(0, into / xpNeeded * 100)) : 100;
-    return { xpForNext, xpFromPrev, xpNeeded, into, pct, level: derivedLevel };
-  }
-  static generateXpCurveTable(difficulty = 10, maxLevel = 50) {
-    return profile.generateXpCurveTable(difficulty, maxLevel);
-  }
-  static getNextMilestones(currentXp, difficulty = 10, count = 8) {
-    const currentLevel = this.getLevel(currentXp, difficulty);
-    const milestones = [];
-    for (let i = 1; i <= count; i++) {
-      const targetLevel = currentLevel + i;
-      const totalXp = this.getXpForLvl(targetLevel, difficulty);
-      const xpRemaining = totalXp - currentXp;
-      if (xpRemaining > 0) {
-        milestones.push({ level: targetLevel, totalXp, xpRemaining });
-      }
-    }
-    return milestones;
-  }
-  static getSkillXpForLvl(lvl, difficulty = 10) {
-    return skills.getSkillXpForLvl(lvl, difficulty);
-  }
-  static getSkillLevel(currentXp, difficulty = 10) {
-    return skills.getSkillLevel(currentXp, difficulty);
-  }
-  static getSkillXpProgress(skill, difficulty = 10) {
-    const xp = skill.xp || 0;
-    // Always derive level from xp + curve; stored skill.level can lag after difficulty changes.
-    const level = this.getSkillLevel(xp, difficulty);
-    if (skill.level !== level) skill.level = level;
-    const xpForCurrent = this.getSkillXpForLvl(level - 1, difficulty);
-    const xpForNext = this.getSkillXpForLvl(level, difficulty);
-    const xpNeeded = Math.max(0, xpForNext - xpForCurrent);
-    const rawProgress = xp - xpForCurrent;
-    const xpProgress = xpNeeded > 0 ? Math.min(xpNeeded, Math.max(0, rawProgress)) : 0;
-    const pct = xpNeeded > 0 ? Math.min(100, Math.max(0, xpProgress / xpNeeded * 100)) : 100;
-    return {
-      xp,
-      level,
-      xpForCurrent,
-      xpForNext,
-      xpNeeded,
-      xpProgress,
-      pct
-    };
-  }
-  static calcXp(d, u, i) {
-    return quests.calcQuestXp(d, u, i);
-  }
-  static getLevelTitle(lvl) {
-    return this._LEVEL_TITLES[Math.min(lvl, 50)] || "Legendary";
-  }
-};
-__name(_Xp, "Xp");
-_Xp.DIFFICULTY_LABELS = ["Trivial", "Easy", "Medium", "Hard", "Legendary"];
-_Xp.URGENCY_LABELS = ["Relaxed", "Soon", "Urgent", "Critical", "Immediate"];
-_Xp.IMPACT_LABELS = ["Minor", "Notable", "Major", "Epic", "Legendary"];
-_Xp._LEVEL_TITLES = [
-  "Novice Adventurer",
-  "Novice Adventurer",
-  "Novice Adventurer",
-  "Novice Adventurer",
-  "Apprentice",
-  "Apprentice",
-  "Apprentice",
-  "Apprentice",
-  "Apprentice",
-  "Journeyman",
-  "Journeyman",
-  "Journeyman",
-  "Journeyman",
-  "Journeyman",
-  "Veteran",
-  "Veteran",
-  "Veteran",
-  "Veteran",
-  "Veteran",
-  "Master",
-  "Master",
-  "Master",
-  "Master",
-  "Master",
-  "Grandmaster",
-  "Grandmaster",
-  "Grandmaster",
-  "Grandmaster",
-  "Grandmaster",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Champion",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Mythic",
-  "Legendary"
-];
 
-var Xp = _Xp;
-
-function stars(n) {
-  return "\u2B50".repeat(n);
-}
-__name(stars, "stars");
 function safeName(str) {
   return String(str || "").replace(/[\\/:*?"<>|]/g, "-");
 }
-__name(safeName, "safeName");
 function uniqueStem(list, title, id, key) {
   const base = safeName(title);
   const clash = (list || []).some((item) => item.id !== id && safeName(item[key]) === base);
   return clash ? `${base}-${id}` : base;
 }
-__name(uniqueStem, "uniqueStem");
 function formatDate(dateStr) {
   return new Date(dateStr).toLocaleDateString("en-US", {
     month: "short",
@@ -203,25 +46,10 @@ function formatDate(dateStr) {
     year: "numeric"
   });
 }
-__name(formatDate, "formatDate");
-function formatHabitTimestamp(dateStr) {
-  const d = new Date(dateStr);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  let h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, "0");
-  const s = String(d.getSeconds()).padStart(2, "0");
-  const ms = String(d.getMilliseconds()).padStart(3, "0");
-  const ampm = h >= 12 ? "PM" : "AM";
-  h = h % 12 || 12;
-  return `${yyyy}-${mm}-${dd} ${String(h).padStart(2, "0")}_${m}_${s}_${ms} ${ampm}`;
-}
-__name(formatHabitTimestamp, "formatHabitTimestamp");
 
 
 
-var _SkillRadarChart = class _SkillRadarChart {
+var SkillRadarChart = class SkillRadarChart {
   /**
    * @param {HTMLElement} container - The container element to render into
    * @param {Array} skills - Array of skill objects { name, level, xp, legendary? }
@@ -327,7 +155,7 @@ var _SkillRadarChart = class _SkillRadarChart {
       index: i,
       ...this.getRadialLabelPosition(i * angleStep, skill.name)
     }));
-    const collisionMap = /* @__PURE__ */ new Map();
+    const collisionMap = new Map();
     for (let i = 0; i < positions.length; i++) {
       let collisions = 0;
       for (let j = 0; j < positions.length; j++) {
@@ -532,11 +360,11 @@ var _SkillRadarChart = class _SkillRadarChart {
    * Add click and hover event listeners
    */
   addEventListeners(svg) {
-    const handleSkillClick = /* @__PURE__ */ __name((index) => {
+    const handleSkillClick = (index) => {
       if (this.onSkillClick && this.displaySkills[index]) {
         this.onSkillClick(this.displaySkills[index]);
       }
-    }, "handleSkillClick");
+    };
     svg.querySelectorAll(".skill-radar-label").forEach((text) => {
       text.addEventListener("mouseenter", (e) => {
         const el = e.currentTarget;
@@ -636,10 +464,8 @@ var _SkillRadarChart = class _SkillRadarChart {
     });
   }
 };
-__name(_SkillRadarChart, "SkillRadarChart");
-var SkillRadarChart = _SkillRadarChart;
 
-var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
+var QuestLogView = class QuestLogView extends obsidianNS.ItemView {
   // One view class. Sections below: XP math, sidecar files, sliders, onOpen (draw once), lists, complete/save.
   constructor(leaf, plugin) {
     super(leaf);
@@ -716,10 +542,10 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
   updateHeader() {
     const currentXp = this.plugin.settings.currentXp;
     const difficulty = this.plugin.settings.userDifficulty || 10;
-    const bar = _QuestLogView.xpProgress(null, currentXp, difficulty);
+    const bar = xp.xpProgress(currentXp, difficulty);
     const level = bar.level;
     if (this._levelBadgeEl) this._levelBadgeEl.setText(`${level}`);
-    if (this._subtitleEl) this._subtitleEl.setText(_QuestLogView.getLevelTitle(level));
+    if (this._subtitleEl) this._subtitleEl.setText(xp.levelTitle(level));
     if (this._xpTextEl) this._xpTextEl.setText(`${bar.into.toLocaleString()} / ${bar.xpNeeded.toLocaleString()}`);
     if (this._xpBarFill) this._xpBarFill.style.width = `${Number(bar.pct.toFixed(4))}%`;
   }
@@ -755,7 +581,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     });
     let value = initialValue;
     let onDragEnd = onChange;
-    const updateSlider = /* @__PURE__ */ __name((val, notify) => {
+    const updateSlider = (val, notify) => {
       value = Math.max(1, Math.min(5, val));
       const pct = snapPositions[value - 1];
       // At max (5), extend fill to 100% so the bar end has no gap; thumb stays on the 97% mark.
@@ -774,21 +600,21 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         }
       });
       if (notify && onDragEnd) onDragEnd();
-    }, "updateSlider");
+    };
     updateSlider(initialValue, false);
-    const getValueFromEvent = /* @__PURE__ */ __name((e) => {
+    const getValueFromEvent = (e) => {
       const rect = track.getBoundingClientRect();
       const x = (e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0)) - rect.left;
       const pct = Math.max(0, Math.min(1, x / rect.width));
       return Math.round(pct * 4) + 1;
-    }, "getValueFromEvent");
+    };
     let dragging = false;
     let bound = false;
-    const onMouseMove = /* @__PURE__ */ __name((e) => {
+    const onMouseMove = (e) => {
       if (!dragging) return;
       updateSlider(getValueFromEvent(e), false);
-    }, "onMouseMove");
-    const onMouseUp = /* @__PURE__ */ __name(() => {
+    };
+    const onMouseUp = () => {
       if (dragging) {
         dragging = false;
         if (onDragEnd) onDragEnd();
@@ -798,14 +624,14 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         document.removeEventListener("mouseup", onMouseUp);
         bound = false;
       }
-    }, "onMouseUp");
-    const onTouchMove = /* @__PURE__ */ __name((e) => {
+    };
+    const onTouchMove = (e) => {
       if (!dragging) return;
       e.preventDefault();
       updateSlider(getValueFromEvent(e), false);
-    }, "onTouchMove");
+    };
     let touchBound = false;
-    const onTouchEnd = /* @__PURE__ */ __name(() => {
+    const onTouchEnd = () => {
       if (dragging) {
         dragging = false;
         if (onDragEnd) onDragEnd();
@@ -815,8 +641,8 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         document.removeEventListener("touchend", onTouchEnd);
         touchBound = false;
       }
-    }, "onTouchEnd");
-    const cleanup = /* @__PURE__ */ __name(() => {
+    };
+    const cleanup = () => {
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("touchmove", onTouchMove);
@@ -824,7 +650,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       bound = false;
       touchBound = false;
       dragging = false;
-    }, "cleanup");
+    };
     track.addEventListener("mousedown", (e) => {
       e.preventDefault();
       dragging = true;
@@ -868,14 +694,14 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     setIcon(plusIcon, "plus");
     skillsSection.createEl("div", { cls: "quest-detail-reward-divider detail-skills-divider" });
     const selectedSkillsDisplay = skillsSection.createEl("div", { cls: "detail-selected-skills" });
-    const refresh = /* @__PURE__ */ __name(() => {
+    const refresh = () => {
       selectedSkillsDisplay.empty();
       const skills = this.plugin.settings.skills || [];
       const difficulty = this.plugin.settings.skillDifficulty || 10;
       selectedSkillIds.forEach((skillId) => {
         const skill = skills.find((s) => s.id === skillId);
         if (!skill) return;
-        const xpInfo = _QuestLogView.getSkillXpProgress(skill, difficulty);
+        const xpInfo = xp.skillXpProgress(skill, difficulty);
         // Pretty blocks: title|level band (level top-right pin) + XP flush bottom — NO desc (Skills tab only)
         const row = selectedSkillsDisplay.createEl("div", {
           cls: "skills-selector-row skill-selector-row detail-skill-attached-row detail-linked-attached-row"
@@ -915,7 +741,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       } else {
         this.bindSkillGridWrapSpans(selectedSkillsDisplay, 3);
       }
-    }, "refreshSkillPicker");
+    };
     refresh();
     plusBtn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -954,7 +780,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const listEl = box.createEl("div", { cls: "skills-selector-list" });
     const draft = new Set(selectedSkillIds);
     const difficulty = this.plugin.settings.skillDifficulty || 10;
-    const renderList = /* @__PURE__ */ __name((query = "") => {
+    const renderList = (query = "") => {
       listEl.empty();
       const skills = [...(this.plugin.settings.skills || [])].sort((a, b) =>
         (a.name || "").localeCompare(b.name || "")
@@ -970,7 +796,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       }
       filtered.forEach((skill) => {
         const id = skill.id;
-        const xpInfo = _QuestLogView.getSkillXpProgress(skill, difficulty);
+        const xpInfo = xp.skillXpProgress(skill, difficulty);
         // Pretty skill rows: title|level band (level top-right pin) + XP flush bottom — NO desc (Skills tab only)
         const row = listEl.createEl("label", { cls: "skills-selector-row skill-selector-row" });
         const checkbox = row.createEl("input", {
@@ -998,7 +824,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         xpFill.style.width = `${xpInfo.pct}%`;
       });
       this.bindSkillGridWrapSpans(listEl);
-    }, "renderSkillsSelectorList");
+    };
     renderList();
     searchInput.addEventListener("input", () => {
       renderList(searchInput.value);
@@ -1009,16 +835,11 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       attr: { type: "button" }
     });
     selectBtn.createEl("span", { text: "Select" });
-    const close = /* @__PURE__ */ __name(() => {
+    const close = () => {
       overlay.remove();
-    }, "closeSkillsSelector");
+    };
     closeBtn.addEventListener("click", close);
-    overlay.addEventListener("mousedown", (e) => {
-      overlay._mouseDownOnOverlay = e.target === overlay;
-    });
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay && overlay._mouseDownOnOverlay) close();
-    });
+    this.closeOnBackdrop(overlay, close);
     selectBtn.addEventListener("click", () => {
       selectedSkillIds.length = 0;
       for (const id of draft) selectedSkillIds.push(id);
@@ -1027,8 +848,9 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     });
     searchInput.focus();
   }
-  coinRewardForXp(xp) {
-    return Math.max(1, Math.min(50, Math.round(Number(xp) / 1e4 || 0)));
+  /** Coins a completion pays: 1 per 10k XP, one to fifty. Same rule as profile.awardXp. */
+  coinFor(xp) {
+    return Math.max(1, Math.min(50, Math.round((Number(xp) || 0) / 10000)));
   }
   idsLinkedToSkill(skillId, kind) {
     const list = kind === "habit" ? this.plugin.settings.habits || [] : this.plugin.settings.quests || [];
@@ -1039,7 +861,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const sid = String(skillId);
     const qSet = new Set((questIds || []).map(String));
     const hSet = new Set((habitIds || []).map(String));
-    const patchList = /* @__PURE__ */ __name((list, selected) => {
+    const patchList = (list, selected) => {
       for (const item of list || []) {
         if (!item || item.id == null) continue;
         const ids = new Set((item.skillIds || []).map(String));
@@ -1047,7 +869,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         else ids.delete(sid);
         item.skillIds = [...ids];
       }
-    }, "patchSkillLinkList");
+    };
     patchList(this.plugin.settings.quests, qSet);
     patchList(this.plugin.settings.habits, hSet);
   }
@@ -1073,7 +895,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const selectedDisplay = section.createEl("div", {
       cls: `detail-selected-skills detail-selected-linked detail-selected-${typeCls}s`
     });
-    const refresh = /* @__PURE__ */ __name(() => {
+    const refresh = () => {
       selectedDisplay.empty();
       const list = kind === "habit" ? this.plugin.settings.habits || [] : this.plugin.settings.quests || [];
       const rewardsOn = Boolean(this.plugin.settings.rewardsMode);
@@ -1104,7 +926,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           const coinIcon = coinWrap.createEl("span", { cls: "linked-selector-row-coin-icon" });
           setIcon(coinIcon, "coins");
           coinWrap.createEl("span", {
-            text: `+${this.coinRewardForXp(xp)}`,
+            text: `+${this.coinFor(xp)}`,
             cls: "linked-selector-row-coin-text"
           });
         }
@@ -1131,7 +953,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       } else {
         this.bindSkillGridWrapSpans(selectedDisplay, 3);
       }
-    }, kind === "habit" ? "refreshHabitLinkedPicker" : "refreshQuestLinkedPicker");
+    };
     refresh();
     plusBtn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -1176,7 +998,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const listEl = box.createEl("div", { cls: "skills-selector-list linked-selector-list" });
     const draft = new Set([...selectedIds].map(String));
     const rewardsOn = Boolean(this.plugin.settings.rewardsMode);
-    const renderList = /* @__PURE__ */ __name((query = "") => {
+    const renderList = (query = "") => {
       listEl.empty();
       const items = [...(isHabit ? this.plugin.settings.habits || [] : this.plugin.settings.quests || [])].sort(
         (a, b) => (a.title || "").localeCompare(b.title || "")
@@ -1221,12 +1043,12 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           const coinIcon = coinWrap.createEl("span", { cls: "linked-selector-row-coin-icon" });
           setIcon(coinIcon, "coins");
           coinWrap.createEl("span", {
-            text: `+${this.coinRewardForXp(xp)}`,
+            text: `+${this.coinFor(xp)}`,
             cls: "linked-selector-row-coin-text"
           });
         }
       });
-    }, isHabit ? "renderHabitsSelectorList" : "renderQuestsSelectorList");
+    };
     renderList();
     searchInput.addEventListener("input", () => {
       renderList(searchInput.value);
@@ -1237,16 +1059,11 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       attr: { type: "button" }
     });
     selectBtn.createEl("span", { text: "Select" });
-    const close = /* @__PURE__ */ __name(() => {
+    const close = () => {
       overlay.remove();
-    }, isHabit ? "closeHabitsSelector" : "closeQuestsSelector");
+    };
     closeBtn.addEventListener("click", close);
-    overlay.addEventListener("mousedown", (e) => {
-      overlay._mouseDownOnOverlay = e.target === overlay;
-    });
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay && overlay._mouseDownOnOverlay) close();
-    });
+    this.closeOnBackdrop(overlay, close);
     selectBtn.addEventListener("click", () => {
       selectedIds.length = 0;
       for (const id of draft) selectedIds.push(id);
@@ -1278,6 +1095,15 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       }
     }
     this._sliders = [];
+  }
+  /** A click on the dimmed backdrop closes; a drag that ends outside does not. */
+  closeOnBackdrop(el, close) {
+    el.addEventListener("mousedown", (e) => {
+      el._mouseDownOnOverlay = e.target === el;
+    });
+    el.addEventListener("click", (e) => {
+      if (e.target === el && el._mouseDownOnOverlay) close();
+    });
   }
   overlayHost() {
     return this.containerEl && this.containerEl.children && this.containerEl.children[1] || null;
@@ -1326,27 +1152,27 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     setIcon(settingsBtn, "settings");
     const menuOverlay = container.createEl("div", { cls: "quest-menu-overlay ql-overlay" });
     const menuPanel = menuOverlay.createEl("div", { cls: "quest-menu-panel" });
-    const buildMenu = /* @__PURE__ */ __name(() => {
+    const buildMenu = () => {
       menuPanel.empty();
       const items = currentView === "completed" ? [
-        { icon: "scroll-text", label: "Quests", action: /* @__PURE__ */ __name(() => switchView("active", "QUESTS"), "action") },
-        { icon: "list-todo", label: "Habits", action: /* @__PURE__ */ __name(() => switchView("active", "HABITS"), "action") },
-        { icon: "book-open", label: "Skills", action: /* @__PURE__ */ __name(() => switchView("active", "SKILLS"), "action") }
+        { icon: "scroll-text", label: "Quests", action: () => switchView("active", "QUESTS") },
+        { icon: "list-todo", label: "Habits", action: () => switchView("active", "HABITS") },
+        { icon: "book-open", label: "Skills", action: () => switchView("active", "SKILLS") }
       ] : [
-        { icon: "check", label: "Completed", action: /* @__PURE__ */ __name(() => switchView("completed"), "action") }
+        { icon: "check", label: "Completed", action: () => switchView("completed") }
       ];
       if (this.plugin.settings.rewardsMode && shopOverlay) {
         items.push(
-          { icon: "shopping-cart", label: "Rewards Shop", action: /* @__PURE__ */ __name(() => {
+          { icon: "shopping-cart", label: "Rewards Shop", action: () => {
             // 0.6.51: opens via the unified overlay shell (state "shop"); panel show logic unchanged (see shell state below)
             this.openOverlay("shop");
             menuOverlay.removeClass("open");
-          }, "action") }
+          } }
         );
       }
       items.push(
-        { icon: "radar", label: "Skill Graph", action: /* @__PURE__ */ __name(() => this.openOverlay("skill-graph"), "action") },
-        { icon: "user", label: "User Profile", action: /* @__PURE__ */ __name(() => {
+        { icon: "radar", label: "Skill Graph", action: () => this.openOverlay("skill-graph") },
+        { icon: "user", label: "User Profile", action: () => {
           const folder = this.plugin.settings.userProfileFolder || "Quest Log";
           const fileName = this.plugin.settings.userProfileFileName || "User Profile";
           const fullPath = `${folder}/${fileName}.md`;
@@ -1356,11 +1182,11 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           } else {
             new obsidianNS.Notice("User Profile not found.");
           }
-        }, "action") },
-        { icon: "settings", label: "Settings", action: /* @__PURE__ */ __name(() => {
+        } },
+        { icon: "settings", label: "Settings", action: () => {
           this.app.setting.open();
           this.app.setting.openTabById("quest-log");
-        }, "action") }
+        } }
       );
       items.forEach((item) => {
         const row = menuPanel.createEl("div", { cls: "quest-menu-item" });
@@ -1375,17 +1201,12 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           item.action();
         });
       });
-    }, "buildMenu");
+    };
     hamburgerBtn.addEventListener("click", () => {
       buildMenu();
       menuOverlay.addClass("open");
     });
-    menuOverlay.addEventListener("mousedown", (e) => {
-      menuOverlay._mouseDownOnOverlay = e.target === menuOverlay;
-    });
-    menuOverlay.addEventListener("click", (e) => {
-      if (e.target === menuOverlay && menuOverlay._mouseDownOnOverlay) menuOverlay.removeClass("open");
-    });
+    this.closeOnBackdrop(menuOverlay, () => menuOverlay.removeClass("open"));
     settingsBtn.addEventListener("click", () => {
       this.app.setting.open();
       this.app.setting.openTabById("quest-log");
@@ -1393,7 +1214,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const header = container.createEl("div", { cls: "quest-header" });
     const currentXp = this.plugin.settings.currentXp;
     const difficulty = this.plugin.settings.userDifficulty || 10;
-    const bar = _QuestLogView.xpProgress(null, currentXp, difficulty);
+    const bar = xp.xpProgress(currentXp, difficulty);
     const calculatedLvl = bar.level;
     const progressXp = bar.into;
     const totalXpInLvl = bar.xpNeeded;
@@ -1435,7 +1256,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       this.plugin.saveSettings();
     });
     const subtitleEl = heroInfo.createEl("div", { cls: "sub-text" });
-    subtitleEl.setText(_QuestLogView.getLevelTitle(calculatedLvl));
+    subtitleEl.setText(xp.levelTitle(calculatedLvl));
     this._subtitleEl = subtitleEl;
     const xpInfo = header.createEl("div", { cls: "xp-info" });
     xpInfo.createEl("div", { text: "Xp Progress", cls: "sub-text" });
@@ -1458,14 +1279,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const createOverlay = container.createEl("div", {
       cls: "quest-creation-overlay ql-overlay"
     });
-    createOverlay.addEventListener("mousedown", (e) => {
-      createOverlay._mouseDownOnOverlay = e.target === createOverlay;
-    });
-    createOverlay.addEventListener("click", (e) => {
-      if (e.target === createOverlay && createOverlay._mouseDownOnOverlay) {
-        createOverlay.removeClass("open");
-      }
-    });
+    this.closeOnBackdrop(createOverlay, () => createOverlay.removeClass("open"));
     const createBox = createOverlay.createEl("div", { cls: "quest-modal ql-modal" });
     this._createOverlay = createOverlay;
     this._createBox = createBox;
@@ -1487,14 +1301,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       rewardOverlay = container.createEl("div", {
         cls: "quest-creation-overlay ql-overlay"
       });
-      rewardOverlay.addEventListener("mousedown", (e) => {
-        rewardOverlay._mouseDownOnOverlay = e.target === rewardOverlay;
-      });
-      rewardOverlay.addEventListener("click", (e) => {
-        if (e.target === rewardOverlay && rewardOverlay._mouseDownOnOverlay) {
-          rewardOverlay.removeClass("open");
-        }
-      });
+      this.closeOnBackdrop(rewardOverlay, () => rewardOverlay.removeClass("open"));
       const rewardModalBox = rewardOverlay.createEl("div", { cls: "quest-modal reward-context ql-modal" });
       const rewardModalHeader = rewardModalBox.createEl("div", { cls: "quest-modal-header" });
       const rewardHeaderIcon = rewardModalHeader.createEl("span", { cls: "quest-modal-header-icon" });
@@ -1552,7 +1359,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           description: rewardDescInput.value.trim(),
           price,
           stock,
-          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+          createdAt: (new Date()).toISOString()
         };
         this.plugin.settings.rewards.push(reward);
         await this.plugin.saveSettings();
@@ -1567,7 +1374,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     }
     const tabsContainer = container.createEl("div", { cls: "quest-log-tabs" });
     const allTabs = [];
-    const createTab = /* @__PURE__ */ __name((icon, text, colorClass) => {
+    const createTab = (icon, text, colorClass) => {
       const btn = tabsContainer.createEl("button");
       const tabIcon = btn.createEl("span", { cls: "tab-icon" });
       setIcon(tabIcon, icon);
@@ -1596,7 +1403,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         if (shopOverlay) shopOverlay.style.display = "none";
       });
       return btn;
-    }, "createTab");
+    };
     const questTab = createTab("scroll-text", "QUESTS", "tab-quests");
     const habitsTab = createTab("list-todo", "HABITS", "tab-habits");
     const skillsTab = createTab("book-open", "SKILLS", "tab-skills");
@@ -1629,7 +1436,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       const shopUserInfo = shopHeader.createEl("div", { cls: "shop-user-info" });
       const heroName = this.plugin.settings.heroName || "Hero";
       const level = this.plugin.getLevel();
-      const title = _QuestLogView.getLevelTitle(level);
+      const title = xp.levelTitle(level);
       shopUserInfo.createEl("span", { text: heroName, cls: "shop-user-name" });
       const levelBadge2 = shopUserInfo.createEl("span", { cls: "shop-level-badge" });
       levelBadge2.setText(`Lv.${level}`);
@@ -1670,7 +1477,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       cls: "completed-list-container"
     });
     completedOverlay.style.display = "none";
-    const switchView = /* @__PURE__ */ __name((view, targetTab) => {
+    const switchView = (view, targetTab) => {
       currentView = view;
       this._currentView = currentView;
       if (view === "completed") {
@@ -1696,7 +1503,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         skillsContent.style.display = activeTab === "SKILLS" ? "flex" : "none";
         if (shopOverlay) shopOverlay.style.display = "none";
       }
-    }, "switchView");
+    };
     backBtn.addEventListener("click", () => switchView("active"));
     if (currentView === "completed") {
       switchView("completed");
@@ -1768,13 +1575,13 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     if (this._overlayShell) this._overlayShell.destroy();
     const overlayShell = createOverlayShell(container, {
       // Esc closes the shell only when nothing sits above it (purchase popup, menu, detail/creation/reward modals)
-      canEscClose: /* @__PURE__ */ __name(() => !container.querySelector(".shop-purchase-overlay, .ql-overlay.open"), "canEscClose"),
-      onClose: /* @__PURE__ */ __name(() => {
+      canEscClose: () => !container.querySelector(".shop-purchase-overlay, .ql-overlay.open"),
+      onClose: () => {
         if (this._preShellScroll != null) {
           container.scrollTop = this._preShellScroll;
           this._preShellScroll = null;
         }
-      }, "onShellClose")
+      }
     });
     this._overlayShell = overlayShell;
     if (shopOverlay) {
@@ -1782,49 +1589,35 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         label: "Rewards Shop",
         el: shopOverlay,
         // same three steps the menu's "Rewards Shop" action ran before 0.6.51
-        show: /* @__PURE__ */ __name(() => {
+        show: () => {
           shopOverlay.style.display = "flex";
           this.renderShopList(this._shopListEl);
           if (this._shopCoinText) this._shopCoinText.setText(`${this.plugin.settings.coins}`);
-        }, "showShopState"),
-        hide: /* @__PURE__ */ __name(() => {
+        },
+        hide: () => {
           shopOverlay.style.display = "none";
-        }, "hideShopState")
+        }
       });
     }
     overlayShell.registerState("skill-graph", {
       label: "Skill Graph",
       el: skillGraphOverlay,
-      show: /* @__PURE__ */ __name(() => this.showSkillGraphModal(), "showSkillGraphState"),
-      hide: /* @__PURE__ */ __name(() => {
+      show: () => this.showSkillGraphModal(),
+      hide: () => {
         skillGraphOverlay.style.display = "none";
-      }, "hideSkillGraphState")
+      }
     });
     const detailOverlay = container.createEl("div", {
       cls: "quest-detail-overlay ql-overlay"
     });
-    detailOverlay.addEventListener("mousedown", (e) => {
-      detailOverlay._mouseDownOnOverlay = e.target === detailOverlay;
-    });
-    detailOverlay.addEventListener("click", (e) => {
-      if (e.target === detailOverlay && detailOverlay._mouseDownOnOverlay) {
-        detailOverlay.removeClass("open");
-      }
-    });
+    this.closeOnBackdrop(detailOverlay, () => detailOverlay.removeClass("open"));
     const detailBox = detailOverlay.createEl("div", {
       cls: "quest-detail-box ql-modal"
     });
     const skillOverlay = container.createEl("div", {
       cls: "quest-creation-overlay ql-overlay"
     });
-    skillOverlay.addEventListener("mousedown", (e) => {
-      skillOverlay._mouseDownOnOverlay = e.target === skillOverlay;
-    });
-    skillOverlay.addEventListener("click", (e) => {
-      if (e.target === skillOverlay && skillOverlay._mouseDownOnOverlay) {
-        skillOverlay.removeClass("open");
-      }
-    });
+    this.closeOnBackdrop(skillOverlay, () => skillOverlay.removeClass("open"));
     const skillModalBox = skillOverlay.createEl("div", { cls: "quest-modal skill-context ql-modal" });
     const skillModalHeader = skillModalBox.createEl("div", { cls: "quest-modal-header" });
     const skillHeaderIcon = skillModalHeader.createEl("span", { cls: "quest-modal-header-icon" });
@@ -1840,10 +1633,10 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       attr: { placeholder: "Skill Name...", rows: "1" },
       cls: "quest-modal-title"
     });
-    const autosizeSkillTitle = /* @__PURE__ */ __name((el) => {
+    const autosizeSkillTitle = (el) => {
       el.style.height = "auto";
       el.style.height = el.scrollHeight + "px";
-    }, "autosizeSkillTitle");
+    };
     autosizeSkillTitle(skillNameInput);
     skillNameInput.addEventListener("input", () => autosizeSkillTitle(skillNameInput));
     const skillDescInput = skillModalBox.createEl("textarea", {
@@ -1877,7 +1670,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     });
     setIcon(skillCreateBtnIcon, "plus");
     skillCreateBtn.createEl("span", { text: "Create Skill" });
-    const closeSkillOverlay = /* @__PURE__ */ __name(() => {
+    const closeSkillOverlay = () => {
       skillOverlay.removeClass("open");
       skillNameInput.value = "";
       skillDescInput.value = "";
@@ -1885,7 +1678,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       selectedHabitIds.length = 0;
       if (typeof selectedQuestIds.refresh === "function") selectedQuestIds.refresh();
       if (typeof selectedHabitIds.refresh === "function") selectedHabitIds.refresh();
-    }, "closeSkillOverlay");
+    };
     skillCloseBtn.addEventListener("click", closeSkillOverlay);
     skillCreateBtn.addEventListener("click", async () => {
       if (skillNameInput.value.trim() !== "") {
@@ -1896,7 +1689,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           xp: 0,
           level: 1,
           legendary: false,
-          created: (/* @__PURE__ */ new Date()).toISOString()
+          created: (new Date()).toISOString()
         };
         this.plugin.settings.skills.push(skill);
         this.syncSkillLinks(skill.id, selectedQuestIds, selectedHabitIds);
@@ -1948,12 +1741,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       cls: "quest-modal-cancel-btn"
     });
     cancelBtn.addEventListener("click", () => confirmOverlay.remove());
-    confirmOverlay.addEventListener("mousedown", (e) => {
-      confirmOverlay._mouseDownOnOverlay = e.target === confirmOverlay;
-    });
-    confirmOverlay.addEventListener("click", (e) => {
-      if (e.target === confirmOverlay && confirmOverlay._mouseDownOnOverlay) confirmOverlay.remove();
-    });
+    this.closeOnBackdrop(confirmOverlay, () => confirmOverlay.remove());
     const confirmBtn = btnRow.createEl("button", {
       text: "Delete",
       cls: "delete-confirm-btn"
@@ -1992,7 +1780,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         const coinIcon = coinWrap.createEl("span", { cls: "quest-block-coin-icon" });
         setIcon(coinIcon, "coins");
         coinWrap.createEl("span", {
-          text: `+${this.coinRewardForXp(xp)}`,
+          text: `+${this.coinFor(xp)}`,
           cls: "quest-block-coin-text"
         });
       }
@@ -2067,7 +1855,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const rewardBody = xpRow.createEl("div", { cls: "quest-detail-reward-body" });
     const xpPreview = { el: null, coinEl: null };
     const showCoins = Boolean(this.plugin.settings.rewardsMode) && !isHabit;
-    const defaultXp = _QuestLogView.calcXp(1, 1, 1);
+    const defaultXp = quests.calcQuestXp(1, 1, 1);
     if (showCoins) {
       rewardBody.addClass("has-extra");
       const coinSlot = rewardBody.createEl("div", { cls: "quest-detail-reward-slot" });
@@ -2076,7 +1864,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       setIcon(coinIcon, "coins");
       xpPreview.coinEl = coinWrap.createEl("span", {
         cls: "quest-detail-reward-coin-text",
-        text: `+${Math.max(1, Math.min(50, Math.round(defaultXp / 1e4)))}`
+        text: `+${this.coinFor(defaultXp)}`
       });
     }
     const xpSlot = showCoins
@@ -2087,8 +1875,8 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       cls: "quest-xp-preview-value"
     });
     const slidersSection = box.createEl("div", { cls: "quest-sliders-section" });
-    const updateXpPreview = /* @__PURE__ */ __name(() => {
-      const xp = _QuestLogView.calcXp(
+    const updateXpPreview = () => {
+      const xp = quests.calcQuestXp(
         diffSlider._getValue(),
         urgSlider._getValue(),
         impSlider._getValue()
@@ -2096,15 +1884,15 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       xpPreview.el.setText(`${xp.toLocaleString()} XP`);
       if (xpPreview.coinEl) {
         xpPreview.coinEl.setText(
-          `+${Math.max(1, Math.min(50, Math.round(xp / 1e4)))}`
+          `+${this.coinFor(xp)}`
         );
       }
-    }, "updateXpPreview");
+    };
     // Defaults: first slot (1 / lowest) — players raise manually
     const diffSlider = this.createSlider(
       slidersSection,
       "Difficulty",
-      _QuestLogView.DIFFICULTY_LABELS,
+      xp.DIFFICULTY_LABELS,
       "#3b82f6",
       1,
       updateXpPreview
@@ -2112,7 +1900,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const urgSlider = this.createSlider(
       slidersSection,
       "Urgency",
-      _QuestLogView.URGENCY_LABELS,
+      xp.URGENCY_LABELS,
       "#f59e0b",
       1,
       updateXpPreview
@@ -2120,7 +1908,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const impSlider = this.createSlider(
       slidersSection,
       "Impact",
-      _QuestLogView.IMPACT_LABELS,
+      xp.IMPACT_LABELS,
       "#a855f7",
       1,
       updateXpPreview
@@ -2134,13 +1922,13 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const createBtnIcon = createBtn.createEl("span", { cls: "quest-modal-create-btn-icon" });
     setIcon(createBtnIcon, "plus");
     createBtn.createEl("span", { text: isHabit ? "Create Habit" : "Create Quest" });
-    const closeOverlay = /* @__PURE__ */ __name(() => {
+    const closeOverlay = () => {
       overlay.removeClass("open");
-    }, "closeOverlay");
+    };
     closeBtn.addEventListener("click", closeOverlay);
     createBtn.addEventListener("click", async () => {
       if (titleInput.value.trim() !== "") {
-        const xp = _QuestLogView.calcXp(
+        const xp = quests.calcQuestXp(
           diffSlider._getValue(),
           urgSlider._getValue(),
           impSlider._getValue()
@@ -2153,7 +1941,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
           urgency: urgSlider._getValue(),
           impact: impSlider._getValue(),
           xp,
-          created: (/* @__PURE__ */ new Date()).toISOString(),
+          created: (new Date()).toISOString(),
           skillIds: [...selectedSkillIds]
         };
         if (isHabit) {
@@ -2196,7 +1984,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       text: isHabit ? "Habit Details" : "Quest Details",
       cls: "quest-detail-modal-title"
     });
-    const createdDate = _QuestLogView.formatDate(item.created);
+    const createdDate = formatDate(item.created);
     headerRow.createEl("span", {
       text: `Created ${createdDate}`,
       cls: "quest-detail-meta-text"
@@ -2289,7 +2077,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       setIcon(coinIcon, "coins");
       xpPreview.coinEl = coinWrap.createEl("span", {
         cls: "quest-detail-reward-coin-text",
-        text: `+${Math.max(1, Math.min(50, Math.round(item.xp / 1e4)))}`
+        text: `+${this.coinFor(item.xp)}`
       });
     }
     const xpSlot = showCoins
@@ -2302,8 +2090,8 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const slidersSection = box.createEl("div", {
       cls: "quest-sliders-section"
     });
-    const updateXpPreview = /* @__PURE__ */ __name(() => {
-      const xp = _QuestLogView.calcXp(
+    const updateXpPreview = () => {
+      const xp = quests.calcQuestXp(
         diffSlider._getValue(),
         urgSlider._getValue(),
         impSlider._getValue()
@@ -2311,15 +2099,15 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       xpPreview.el.setText(`${xp.toLocaleString()} XP`);
       if (xpPreview.coinEl) {
         xpPreview.coinEl.setText(
-          `+${Math.max(1, Math.min(50, Math.round(xp / 1e4)))}`
+          `+${this.coinFor(xp)}`
         );
       }
-    }, "updateXpPreview");
+    };
     // Shared D/U/I accent colors (same quest + habit; matches create modals)
     const diffSlider = this.createSlider(
       slidersSection,
       "Difficulty",
-      _QuestLogView.DIFFICULTY_LABELS,
+      xp.DIFFICULTY_LABELS,
       "#3b82f6",
       item.difficulty || 3,
       updateXpPreview
@@ -2327,7 +2115,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const urgSlider = this.createSlider(
       slidersSection,
       "Urgency",
-      _QuestLogView.URGENCY_LABELS,
+      xp.URGENCY_LABELS,
       "#f59e0b",
       item.urgency || 3,
       updateXpPreview
@@ -2335,24 +2123,24 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const impSlider = this.createSlider(
       slidersSection,
       "Impact",
-      _QuestLogView.IMPACT_LABELS,
+      xp.IMPACT_LABELS,
       "#a855f7",
       item.impact || 3,
       updateXpPreview
     );
     const selectedSkillIds = this.attachSkillPicker(box, item.skillIds);
-    const saveItem = /* @__PURE__ */ __name(async () => {
+    const saveItem = async () => {
       item.title = titleInput.value.trim() || item.title;
       item.description = descBox.value.trim();
       item.difficulty = diffSlider._getValue();
       item.urgency = urgSlider._getValue();
       item.impact = impSlider._getValue();
-      item.xp = _QuestLogView.calcXp(item.difficulty, item.urgency, item.impact);
+      item.xp = quests.calcQuestXp(item.difficulty, item.urgency, item.impact);
       item.skillIds = [...selectedSkillIds];
       await this.plugin.saveSettings();
       if (isHabit) this.renderHabitList(this._habitListContainer);
       else this.renderQuestList(this._questListContainer);
-    }, "saveItem");
+    };
     closeBtn.addEventListener("click", async () => {
       await saveItem();
       overlay.removeClass("open");
@@ -2402,7 +2190,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
   // ----------------------------------------
   async completeQuest(quest) {
     this.plugin.settings.questsCompleted += 1;
-    const completedQuest = { ...quest, completedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    const completedQuest = { ...quest, completedAt: (new Date()).toISOString() };
     this.plugin.settings.completedQuests.push(completedQuest);
     this.plugin.settings.quests = this.plugin.settings.quests.filter(
       (q) => q.id !== quest.id
@@ -2418,7 +2206,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const levelBefore = this.plugin.getLevel();
     this.plugin.settings.currentXp += xp;
     if (grantCoins) {
-      const coins = Math.max(1, Math.min(50, Math.round(xp / 1e4)));
+      const coins = this.coinFor(xp);
       this.plugin.settings.coins += coins;
     }
     if (skillIds && skillIds.length > 0) {
@@ -2428,7 +2216,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     this.updateHeader();
     const levelAfter = this.plugin.getLevel();
     if (levelAfter > levelBefore) {
-      const title = _QuestLogView.getLevelTitle(levelAfter);
+      const title = xp.levelTitle(levelAfter);
       const coinsEarned = levelAfter * 10;
       this.plugin.settings.coins += coinsEarned;
       await this.plugin.saveSettings();
@@ -2481,7 +2269,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       overlay.addClass("active");
     });
     let dismissed = false;
-    const dismiss = /* @__PURE__ */ __name(() => {
+    const dismiss = () => {
       if (dismissed) return;
       dismissed = true;
       overlay.addClass("fading-out");
@@ -2490,7 +2278,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         overlay.detach();
         confettiContainer.detach();
       }, 500);
-    }, "dismiss");
+    };
     this.registerDomEvent(overlay, "click", dismiss);
     const autoTimer = win.setTimeout(dismiss, 3500);
     this.registerDomEvent(overlay, "click", () => win.clearTimeout(autoTimer));
@@ -2579,7 +2367,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
   // HABIT ACTIONS
   // ----------------------------------------
   async completeHabit(habit) {
-    const completedAt = (/* @__PURE__ */ new Date()).toISOString();
+    const completedAt = (new Date()).toISOString();
     const completedHabit = { ...habit, completedAt };
     this.plugin.settings.completedHabits.push(completedHabit);
     await this.plugin.saveSettings();
@@ -2605,7 +2393,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       const skill = this.plugin.settings.skills.find((s) => s.id === skillId);
       if (skill && !skill.legendary) {
         skill.xp = (skill.xp || 0) + xp;
-        skill.level = _QuestLogView.getSkillLevel(skill.xp, difficulty);
+        skill.level = skills.getSkillLevel(skill.xp, difficulty);
       }
     }
   }
@@ -2616,7 +2404,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       const skill = this.plugin.settings.skills.find((s) => s.id === skillId);
       if (skill && !skill.legendary) {
         skill.xp = Math.max(0, (skill.xp || 0) - xp);
-        skill.level = _QuestLogView.getSkillLevel(skill.xp, difficulty);
+        skill.level = skills.getSkillLevel(skill.xp, difficulty);
       }
     }
   }
@@ -2687,11 +2475,11 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     const qtyPlus = qtyRow.createEl("button", { cls: "shop-purchase-qty-btn", text: "+" });
     let qty = 1;
     const maxQty = reward.stock !== null && reward.stock !== void 0 ? Math.min(reward.stock, Math.floor(this.plugin.settings.coins / reward.price)) : Math.floor(this.plugin.settings.coins / reward.price);
-    const updateQty = /* @__PURE__ */ __name((newQty) => {
+    const updateQty = (newQty) => {
       qty = Math.max(1, Math.min(maxQty || 1, newQty));
       qtyDisplay.setText(`${qty}`);
       totalDisplay.setText(`${qty * reward.price} coins`);
-    }, "updateQty");
+    };
     qtyMinus.addEventListener("click", () => updateQty(qty - 1));
     qtyPlus.addEventListener("click", () => updateQty(qty + 1));
     const totalRow = card.createDiv({ cls: "shop-purchase-total-row" });
@@ -2705,14 +2493,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       purchaseBtn.setText("Not enough coins");
       purchaseBtn.addClass("shop-purchase-btn-disabled");
     }
-    overlay.addEventListener("mousedown", (e) => {
-      overlay._mouseDownOnOverlay = e.target === overlay;
-    });
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay && overlay._mouseDownOnOverlay) {
-        overlay.detach();
-      }
-    });
+    this.closeOnBackdrop(overlay, () => overlay.detach());
     cancelBtn.addEventListener("click", () => {
       overlay.detach();
     });
@@ -2856,7 +2637,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     skills.forEach((skill) => {
       const block = grid.createEl("div", { cls: "quest-block skill-block" });
       const difficulty = this.plugin.settings.skillDifficulty || 10;
-      const xpInfo = _QuestLogView.getSkillXpProgress(skill, difficulty);
+      const xpInfo = xp.skillXpProgress(skill, difficulty);
       // Top band: title | level (same row / same Y). Desc (if any) is a sibling
       // under the band — never inside a left column that bottom-aligns level.
       const band = block.createEl("div", { cls: "detail-skill-attached-title-row skill-block-band" });
@@ -2910,7 +2691,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       this._graphSig = JSON.stringify([gs.heroName, gs.currentXp, (gs.skills || []).map((s) => [s.id, s.name, s.xp, s.level])]);
     }
     const level = this.plugin.getLevel();
-    const title = _QuestLogView.getLevelTitle(level);
+    const title = xp.levelTitle(level);
     const heroName = this.plugin.settings.heroName || "Hero";
     const headerSection = content.createEl("div", { cls: "skill-graph-header-section" });
     const headerRow = headerSection.createEl("div", { cls: "skill-graph-header-row" });
@@ -2947,7 +2728,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     }
     const chartSection = content.createEl("div", { cls: "skill-graph-chart-section" });
     const chartContainer = chartSection.createEl("div", { cls: "skill-graph-chart-container" });
-    const updateChart = /* @__PURE__ */ __name(() => {
+    const updateChart = () => {
       this._graphKeepSel = new Set(selectedSkillIds);
       const selectedSkills = allSkillsSorted.filter(
         (s) => selectedSkillIds.has(s.id || s.name)
@@ -2981,8 +2762,8 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         }
       );
       chart.render();
-    }, "updateChart");
-    const renderCheckboxes = /* @__PURE__ */ __name((searchTerm = "") => {
+    };
+    const renderCheckboxes = (searchTerm = "") => {
       pickerDropdown.empty();
       const dropdownHeader = pickerDropdown.createEl("div", { cls: "skill-graph-picker-dropdown-header" });
       const searchWrap = dropdownHeader.createEl("div", { cls: "skill-graph-picker-search-wrap" });
@@ -3056,7 +2837,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       });
       const countRow = pickerDropdown.createEl("div", { cls: "skill-graph-picker-count" });
       countRow.setText(`${selectedSkillIds.size}/12 skills selected`);
-    }, "renderCheckboxes");
+    };
     let pickerOpen = false;
     pickerBtn.addEventListener("click", () => {
       pickerOpen = !pickerOpen;
@@ -3088,7 +2869,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
    */
   renderSkillLevelBlock(parentEl, skill) {
     const difficulty = this.plugin.settings.skillDifficulty || 10;
-    const xpInfo = _QuestLogView.getSkillXpProgress(skill || { xp: 0, level: 1 }, difficulty);
+    const xpInfo = xp.skillXpProgress(skill || { xp: 0, level: 1 }, difficulty);
     const levelSection = parentEl.createEl("div", { cls: "skill-level-section" });
     // Centered "Level" ABOVE top divider — same treatment as Attach Quests / Attach Habits (0.6.48).
     levelSection.createEl("span", { text: "Level", cls: "skill-level-label" });
@@ -3124,7 +2905,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       text: "Skill Details",
       cls: "quest-detail-modal-title"
     });
-    const createdDate = _QuestLogView.formatDate(skill.created);
+    const createdDate = formatDate(skill.created);
     headerRow.createEl("span", {
       text: `Created on ${createdDate}`,
       cls: "quest-detail-meta-text"
@@ -3177,10 +2958,10 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       cls: "quest-detail-title-input quest-modal-title",
       attr: { rows: "1" }
     });
-    const autosizeSkillDetailTitle = /* @__PURE__ */ __name((el) => {
+    const autosizeSkillDetailTitle = (el) => {
       el.style.height = "auto";
       el.style.height = el.scrollHeight + "px";
-    }, "autosizeSkillDetailTitle");
+    };
     autosizeSkillDetailTitle(nameInput);
     nameInput.addEventListener("input", () => autosizeSkillDetailTitle(nameInput));
     const descBox = box.createEl("textarea", {
@@ -3205,7 +2986,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       emptyText: "no habits attached",
       initialIds: this.idsLinkedToSkill(skill.id, "habit")
     });
-    const saveSkill = /* @__PURE__ */ __name(async () => {
+    const saveSkill = async () => {
       const previousName = skill.name;
       skill.name = nameInput.value.trim() || skill.name;
       skill.description = descBox.value.trim();
@@ -3214,7 +2995,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
       this.renderSkillList(this._skillListContainer);
       if (this._questListContainer) this.renderQuestList(this._questListContainer);
       if (this._habitListContainer) this.renderHabitList(this._habitListContainer);
-    }, "saveSkill");
+    };
     closeBtn.addEventListener("click", async () => {
       await saveSkill();
       overlay.removeClass("open");
@@ -3265,7 +3046,7 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
         cls: `completed-block-type type-${item._type === "habit" ? "habit" : "quest"}`
       });
       meta.createEl("span", {
-        text: _QuestLogView.formatDate(item.completedAt),
+        text: formatDate(item.completedAt),
         cls: "completed-block-date"
       });
       block.addEventListener("click", () => {
@@ -3280,77 +3061,16 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
   // ----------------------------------------
   // COMPLETED QUEST DETAIL (READ-ONLY)
   // ----------------------------------------
-  openCompletedDetail(quest) {
-    const overlay = this._detailOverlay;
-    const box = this._detailBox;
-    this.drainSliders(box);
-    box.empty();
-    box.removeClass("habit-context");
-    box.removeClass("skill-context");
-    box.removeClass("quest-context");
-    box.addClass("quest-context");
-    overlay.addClass("open");
-    box.createEl("h2", {
-      text: quest.title,
-      cls: "quest-detail-title"
-    });
-    if (quest.description) {
-      box.createEl("p", {
-        text: quest.description,
-        cls: "quest-detail-desc quest-detail-desc-plain"
-      });
-    }
-    const stars2 = /* @__PURE__ */ __name((n) => "\u2B50".repeat(n), "stars");
-    const statsTable = box.createEl("table", { cls: "quest-detail-stats-table" });
-    const rows = [
-      ["XP Earned", quest.xp.toLocaleString()],
-      ["Difficulty", stars2(quest.difficulty)],
-      ["Urgency", stars2(quest.urgency)],
-      ["Impact", stars2(quest.impact)],
-      ["Created", _QuestLogView.formatDate(quest.created)],
-      ["Completed", _QuestLogView.formatDate(quest.completedAt)]
-    ];
-    this.fillStatsTable(statsTable, rows);
-    const btnRow = box.createEl("div", { cls: "quest-detail-buttons" });
-    btnRow.style.justifyContent = "center";
-    const closeBtn = btnRow.createEl("button", {
-      text: "Close",
-      cls: "quest-detail-close-btn"
-    });
-    closeBtn.addEventListener("click", () => {
-      overlay.removeClass("open");
-    });
-    const undoBtn = btnRow.createEl("button", {
-      text: "Undo Completion",
-      cls: "quest-undo-btn"
-    });
-    undoBtn.addEventListener("click", async () => {
-      const idx = this.plugin.settings.completedQuests.findIndex((q) => q.id === quest.id);
-      if (idx === -1) {
-        new obsidianNS.Notice("Quest not found.");
-        overlay.removeClass("open");
-        return;
-      }
-      const [restored] = this.plugin.settings.completedQuests.splice(idx, 1);
-      const { completedAt, ...activeQuest } = restored;
-      this.plugin.settings.quests.push(activeQuest);
-      this.plugin.settings.currentXp = Math.max(0, this.plugin.settings.currentXp - restored.xp);
-      this.plugin.settings.questsCompleted = Math.max(0, this.plugin.settings.questsCompleted - 1);
-      const coins = Math.max(1, Math.min(50, Math.round(restored.xp / 1e4)));
-      this.plugin.settings.coins = Math.max(0, (this.plugin.settings.coins || 0) - coins);
-      this.revokeSkillXp(restored.xp, restored.skillIds);
-      await this.plugin.saveSettings();
-      overlay.removeClass("open");
-      this.updateHeader();
-      this.renderCompletedList(this._completedListContainer);
-      this.renderQuestList(this._questListContainer);
-      new obsidianNS.Notice(`Quest restored: ${restored.title}`);
-    });
+  openCompletedDetail(item) {
+    this.openCompletedItem(item, "quest");
   }
-  // ----------------------------------------
-  // COMPLETED HABIT DETAIL (with Undo)
-  // ----------------------------------------
-  openCompletedHabitDetail(habit) {
+  openCompletedHabitDetail(item) {
+    this.openCompletedItem(item, "habit");
+  }
+  /** Read-only view of a finished quest or habit, with Undo. */
+  openCompletedItem(item, kind) {
+    const isHabit = kind === "habit";
+    const settings = this.plugin.settings;
     const overlay = this._detailOverlay;
     const box = this._detailBox;
     this.drainSliders(box);
@@ -3358,60 +3078,65 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     box.removeClass("habit-context");
     box.removeClass("skill-context");
     box.removeClass("quest-context");
-    box.addClass("habit-context");
+    box.addClass(isHabit ? "habit-context" : "quest-context");
     overlay.addClass("open");
-    box.createEl("h2", {
-      text: habit.title,
-      cls: "quest-detail-title"
-    });
-    if (habit.description) {
+    box.createEl("h2", { text: item.title, cls: "quest-detail-title" });
+    if (item.description) {
       box.createEl("p", {
-        text: habit.description,
-        cls: "quest-detail-desc quest-detail-desc-plain"
+        text: item.description,
+        cls: "quest-detail-desc quest-detail-desc-plain",
       });
     }
-    const stars2 = /* @__PURE__ */ __name((n) => "\u2B50".repeat(n), "stars");
-    const statsTable = box.createEl("table", { cls: "quest-detail-stats-table" });
+    const stars = (n) => "\u2B50".repeat(n);
     const rows = [
-      ["XP Earned", habit.xp.toLocaleString()],
-      ["Difficulty", stars2(habit.difficulty)],
-      ["Urgency", stars2(habit.urgency)],
-      ["Impact", stars2(habit.impact)],
-      ["Type", "Habit (Repeatable)"],
-      ["Completed", _QuestLogView.formatDate(habit.completedAt)]
+      ["XP Earned", item.xp.toLocaleString()],
+      ["Difficulty", stars(item.difficulty)],
+      ["Urgency", stars(item.urgency)],
+      ["Impact", stars(item.impact)],
+      isHabit ? ["Type", "Habit (Repeatable)"] : ["Created", formatDate(item.created)],
+      ["Completed", formatDate(item.completedAt)],
     ];
-    this.fillStatsTable(statsTable, rows);
+    this.fillStatsTable(box.createEl("table", { cls: "quest-detail-stats-table" }), rows);
     const btnRow = box.createEl("div", { cls: "quest-detail-buttons" });
     btnRow.style.justifyContent = "center";
-    const closeBtn = btnRow.createEl("button", {
-      text: "Close",
-      cls: "quest-detail-close-btn"
-    });
-    closeBtn.addEventListener("click", () => {
-      overlay.removeClass("open");
-    });
-    const undoBtn = btnRow.createEl("button", {
-      text: "Undo Completion",
-      cls: "quest-undo-btn"
-    });
-    undoBtn.addEventListener("click", async () => {
-      const idx = this.plugin.settings.completedHabits.findIndex(
-        (h) => h.id === habit.id && h.completedAt === habit.completedAt
-      );
-      if (idx === -1) {
-        new obsidianNS.Notice("Completed habit not found.");
+    btnRow
+      .createEl("button", { text: "Close", cls: "quest-detail-close-btn" })
+      .addEventListener("click", () => overlay.removeClass("open"));
+    btnRow
+      .createEl("button", { text: "Undo Completion", cls: "quest-undo-btn" })
+      .addEventListener("click", async () => {
+        const list = isHabit ? settings.completedHabits : settings.completedQuests;
+        const idx = isHabit
+          ? list.findIndex((h) => h.id === item.id && h.completedAt === item.completedAt)
+          : list.findIndex((q) => q.id === item.id);
+        if (idx === -1) {
+          new obsidianNS.Notice(isHabit ? "Completed habit not found." : "Quest not found.");
+          overlay.removeClass("open");
+          return;
+        }
+        const [restored] = list.splice(idx, 1);
+        settings.currentXp = Math.max(0, settings.currentXp - restored.xp);
+        if (!isHabit) {
+          const { completedAt: _done, ...active } = restored;
+          settings.quests.push(active);
+          settings.questsCompleted = Math.max(0, settings.questsCompleted - 1);
+          // Only claw back coins that were actually paid (rewards mode pays them).
+          if (settings.rewardsMode) {
+            settings.coins = Math.max(0, (settings.coins || 0) - this.coinFor(restored.xp));
+          }
+          this.renderQuestList(this._questListContainer);
+        }
+        this.revokeSkillXp(restored.xp, restored.skillIds);
+        await this.plugin.saveSettings();
         overlay.removeClass("open");
-        return;
-      }
-      this.plugin.settings.completedHabits.splice(idx, 1);
-      this.plugin.settings.currentXp = Math.max(0, this.plugin.settings.currentXp - habit.xp);
-      this.revokeSkillXp(habit.xp, habit.skillIds);
-      await this.plugin.saveSettings();
-      overlay.removeClass("open");
-      this.updateHeader();
-      this.renderCompletedList(this._completedListContainer);
-      new obsidianNS.Notice(`Habit completion undone: ${habit.title}. -${habit.xp.toLocaleString()} XP`);
-    });
+        this.updateHeader();
+        this.renderCompletedList(this._completedListContainer);
+        new obsidianNS.Notice(
+          isHabit
+            ? `Habit completion undone: ${restored.title}. -${restored.xp.toLocaleString()} XP`
+            : `Quest restored: ${restored.title}`
+        );
+      });
   }
   /**
    * 0.6.51 — open a state in the unified overlay shell: "shop" (Rewards Shop) | "skill-graph" (Skill Graph).
@@ -3455,32 +3180,12 @@ var _QuestLogView = class _QuestLogView extends obsidianNS.ItemView {
     this._sliders = null;
   }
 };
-__name(_QuestLogView, "QuestLogView");
-_QuestLogView.getXpMultiplier = Xp.getXpMultiplier.bind(Xp);
-_QuestLogView.getXpForLvl = Xp.getXpForLvl.bind(Xp);
-_QuestLogView.getLevel = Xp.getLevel.bind(Xp);
-_QuestLogView.xpProgress = Xp.xpProgress.bind(Xp);
-_QuestLogView.generateXpCurveTable = Xp.generateXpCurveTable.bind(Xp);
-_QuestLogView.getNextMilestones = Xp.getNextMilestones.bind(Xp);
-_QuestLogView.getSkillXpForLvl = Xp.getSkillXpForLvl.bind(Xp);
-_QuestLogView.getSkillLevel = Xp.getSkillLevel.bind(Xp);
-_QuestLogView.getSkillXpProgress = Xp.getSkillXpProgress.bind(Xp);
-_QuestLogView.DIFFICULTY_LABELS = Xp.DIFFICULTY_LABELS;
-_QuestLogView.URGENCY_LABELS = Xp.URGENCY_LABELS;
-_QuestLogView.IMPACT_LABELS = Xp.IMPACT_LABELS;
-_QuestLogView.calcXp = Xp.calcXp.bind(Xp);
-_QuestLogView.getLevelTitle = Xp.getLevelTitle.bind(Xp);
-_QuestLogView.safeName = safeName;
-_QuestLogView.formatDate = formatDate;
-_QuestLogView.formatHabitTimestamp = formatHabitTimestamp;
-var QuestLogView = _QuestLogView;
 
-  return { QuestLogView, QUESTLOG_VIEW_TYPE, Xp, loadSnapshot };
+  return { QuestLogView, QUESTLOG_VIEW_TYPE };
 }
 
 module.exports = {
   QUESTLOG_VIEW_TYPE,
   registerQuestLogView,
-  loadSnapshot,
   createRenderModule,
 };

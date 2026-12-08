@@ -1,56 +1,57 @@
 /**
  * Markdown sidecar export.
  *
- * The plugin keeps its truth in data.json; this writes a human-readable mirror
- * into the vault so the quest log is greppable, linkable and backed up like any
- * other note. Export is explicit (Settings -> Export), never on every mutation.
+ * The plugin keeps its truth in data.json; this writes a human-readable mirror into
+ * the vault so the log is greppable, linkable and backed up like any other note.
+ * Export is explicit (Settings -> Export), never on every mutation.
  */
-var { normalizePath } = require("obsidian");
 
-var FOLDER_KEYS = {
+const { normalizePath } = require("obsidian");
+
+const FOLDER_KEYS = {
   quests: "questsFolderPath",
   habits: "habitsFolderPath",
   skills: "skillsFolderPath",
   completed: "completedFolderPath",
 };
 
+/** Quote a YAML scalar unless it is unambiguously plain. */
 function yamlStr(value) {
-  var s = String(value == null ? "" : value);
+  const s = String(value == null ? "" : value);
   if (s === "") return '""';
   if (/^[A-Za-z0-9 _./-]+$/.test(s) && !/^(true|false|null|yes|no|on|off|\d)/i.test(s)) return s;
   return JSON.stringify(s);
 }
 
+/** YAML frontmatter from [key, value] pairs. */
 function frontmatter(fields) {
-  var lines = ["---"];
-  for (var i = 0; i < fields.length; i++) {
-    var key = fields[i][0];
-    var value = fields[i][1];
+  const lines = ["---"];
+  for (const [key, value] of fields) {
     if (value === undefined || value === null) continue;
     if (Array.isArray(value)) {
       if (value.length === 0) continue;
       lines.push(key + ":");
-      for (var j = 0; j < value.length; j++) lines.push("  - " + yamlStr(value[j]));
-      continue;
-    }
-    if (typeof value === "number" || typeof value === "boolean") {
+      for (const item of value) lines.push("  - " + yamlStr(item));
+    } else if (typeof value === "number" || typeof value === "boolean") {
       lines.push(key + ": " + value);
-      continue;
+    } else {
+      lines.push(key + ": " + yamlStr(value));
     }
-    lines.push(key + ": " + yamlStr(value));
   }
   lines.push("---");
   return lines.join("\n");
 }
 
+/** A filename that is safe on every OS, unique within `used`. */
 function safeName(title, used) {
-  var base = String(title || "Untitled")
-    .replace(/[\\/:*?"<>|#^[\]]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 120) || "Untitled";
-  var name = base;
-  var n = 2;
+  const base =
+    String(title || "Untitled")
+      .replace(/[\\/:*?"<>|#^[\]]/g, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120) || "Untitled";
+  let name = base;
+  let n = 2;
   while (used.has(name.toLowerCase())) {
     name = base + " (" + n + ")";
     n += 1;
@@ -63,74 +64,62 @@ function statLine(item) {
   return (
     "| Difficulty | Urgency | Impact | XP |\n" +
     "| --- | --- | --- | --- |\n" +
-    "| " + item.difficulty + " | " + item.urgency + " | " + item.impact + " | " + (item.xp || 0) + " |"
+    `| ${item.difficulty} | ${item.urgency} | ${item.impact} | ${item.xp || 0} |`
   );
 }
 
-function questDoc(item, skillNames) {
-  var body = [];
-  body.push("# " + item.title);
-  body.push("");
-  if (item.description) {
-    body.push(item.description);
-    body.push("");
-  }
-  body.push(statLine(item));
-  body.push("");
-  if (skillNames.length) {
-    body.push("Skills: " + skillNames.join(", "));
-    body.push("");
-  }
-  if (item.completedAt) body.push("Completed: " + item.completedAt);
-  return frontmatter([
-    ["id", item.id],
-    ["type", "quest"],
-    ["title", item.title],
-    ["xp", item.xp || 0],
-    ["difficulty", item.difficulty],
-    ["urgency", item.urgency],
-    ["impact", item.impact],
-    ["created", item.created],
-    ["completed", item.completedAt],
-    ["skills", skillNames],
-    ["tags", ["quest-log", item.completedAt ? "quest-completed" : "quest"]],
-  ]) + "\n\n" + body.join("\n") + "\n";
-}
-
-function habitDoc(item, skillNames) {
-  var body = ["# " + item.title, ""];
+function bodyBlock(item, skillNames, { type, done }) {
+  const body = ["# " + item.title, ""];
   if (item.description) body.push(item.description, "");
   body.push(statLine(item), "");
   if (skillNames.length) body.push("Skills: " + skillNames.join(", "), "");
-  return frontmatter([
-    ["id", item.id],
-    ["type", "habit"],
-    ["title", item.title],
-    ["xp", item.xp || 0],
-    ["difficulty", item.difficulty],
-    ["urgency", item.urgency],
-    ["impact", item.impact],
-    ["created", item.created],
-    ["skills", skillNames],
-    ["tags", ["quest-log", "habit"]],
-  ]) + "\n\n" + body.join("\n") + "\n";
+  if (done) body.push("Completed: " + item.completedAt);
+  return body;
+}
+
+/** A quest or a habit: same shape, different type tag. */
+function itemDoc(item, skillNames, type) {
+  const done = type === "quest" && Boolean(item.completedAt);
+  return (
+    frontmatter([
+      ["id", item.id],
+      ["type", type],
+      ["title", item.title],
+      ["xp", item.xp || 0],
+      ["difficulty", item.difficulty],
+      ["urgency", item.urgency],
+      ["impact", item.impact],
+      ["created", item.created],
+      ["completed", type === "quest" ? item.completedAt : undefined],
+      ["skills", skillNames],
+      ["tags", ["quest-log", done ? "quest-completed" : type]],
+    ]) +
+    "\n\n" +
+    bodyBlock(item, skillNames, { type, done }).join("\n") +
+    "\n"
+  );
 }
 
 function skillDoc(skill) {
-  var body = ["# " + skill.name, ""];
+  const body = ["# " + skill.name, ""];
   if (skill.description) body.push(skill.description, "");
   body.push("XP: " + (skill.xp || 0));
-  return frontmatter([
-    ["id", skill.id],
-    ["type", "skill"],
-    ["title", skill.name],
-    ["xp", skill.xp || 0],
-    ["tags", ["quest-log", "skill"]],
-  ]) + "\n\n" + body.join("\n") + "\n";
+  return (
+    frontmatter([
+      ["id", skill.id],
+      ["type", "skill"],
+      ["title", skill.name],
+      ["xp", skill.xp || 0],
+      ["tags", ["quest-log", "skill"]],
+    ]) +
+    "\n\n" +
+    body.join("\n") +
+    "\n"
+  );
 }
 
 function profileDoc(settings, level) {
-  var lines = [
+  return [
     frontmatter([
       ["type", "quest-log-profile"],
       ["heroName", settings.heroName],
@@ -143,98 +132,81 @@ function profileDoc(settings, level) {
     "",
     "# " + (settings.heroName || "Hero"),
     "",
-    "Level " + level + " - " + (settings.currentXp || 0) + " XP - " + (settings.coins || 0) + " coins",
+    `Level ${level} - ${settings.currentXp || 0} XP - ${settings.coins || 0} coins`,
     "",
     "| Field | Value |",
     "| --- | --- |",
-    "| Quests completed | " + (settings.questsCompleted || 0) + " |",
-    "| Active quests | " + (settings.quests || []).length + " |",
-    "| Habits | " + (settings.habits || []).length + " |",
-    "| Skills | " + (settings.skills || []).length + " |",
+    `| Quests completed | ${settings.questsCompleted || 0} |`,
+    `| Active quests | ${(settings.quests || []).length} |`,
+    `| Habits | ${(settings.habits || []).length} |`,
+    `| Skills | ${(settings.skills || []).length} |`,
     "",
-  ];
-  return lines.join("\n");
+  ].join("\n");
 }
 
 async function ensureFolder(app, folder) {
-  var path = normalizePath(folder);
+  const path = normalizePath(folder);
   if (!path) return;
   if (app.vault.getAbstractFileByPath && app.vault.getAbstractFileByPath(path)) return;
-  if (typeof app.vault.createFolder === "function") {
-    try {
-      await app.vault.createFolder(path);
-    } catch (e) {
-      // folder already created by a concurrent write
-    }
+  if (typeof app.vault.createFolder !== "function") return;
+  try {
+    await app.vault.createFolder(path);
+  } catch (_e) {
+    // folder already created by a concurrent write
   }
 }
 
 async function writeNote(app, folder, filename, content) {
-  var path = normalizePath(folder ? folder + "/" + filename + ".md" : filename + ".md");
-  var existing = app.vault.getAbstractFileByPath ? app.vault.getAbstractFileByPath(path) : null;
-  if (existing) {
-    await app.vault.modify(existing, content);
-  } else {
-    await app.vault.create(path, content);
-  }
+  const path = normalizePath(folder ? folder + "/" + filename + ".md" : filename + ".md");
+  const existing = app.vault.getAbstractFileByPath ? app.vault.getAbstractFileByPath(path) : null;
+  if (existing) await app.vault.modify(existing, content);
+  else await app.vault.create(path, content);
   return path;
 }
 
 async function exportMarkdown(plugin) {
-  var app = plugin.app;
-  var settings = plugin.settings || {};
-  var skillName = {};
-  var skills = settings.skills || [];
-  for (var i = 0; i < skills.length; i++) skillName[String(skills[i].id)] = skills[i].name;
+  const app = plugin.app;
+  const settings = plugin.settings || {};
+  const skills = settings.skills || [];
+  const skillName = new Map(skills.map((s) => [String(s.id), s.name]));
+  const namesFor = (item) =>
+    (Array.isArray(item.skillIds) ? item.skillIds : []).map(
+      (id) => skillName.get(String(id)) || String(id)
+    );
 
-  function namesFor(item) {
-    var ids = Array.isArray(item.skillIds) ? item.skillIds : [];
-    var out = [];
-    for (var k = 0; k < ids.length; k++) out.push(skillName[String(ids[k])] || String(ids[k]));
-    return out;
-  }
-
-  var folders = {
+  const folders = {
     quests: settings[FOLDER_KEYS.quests],
     habits: settings[FOLDER_KEYS.habits],
     skills: settings[FOLDER_KEYS.skills],
     completed: settings[FOLDER_KEYS.completed],
     profile: settings.userProfileFolder,
   };
-  for (var key in folders) await ensureFolder(app, folders[key]);
+  for (const key of Object.keys(folders)) await ensureFolder(app, folders[key]);
 
-  var written = [];
-  var usedQuests = new Set();
-  var quests = settings.quests || [];
-  for (var q = 0; q < quests.length; q++) {
-    var quest = quests[q];
-    written.push(await writeNote(app, folders.quests, safeName(quest.title, usedQuests), questDoc(quest, namesFor(quest))));
+  const written = [];
+  const writeAll = async (items, folder, type, field) => {
+    const used = new Set();
+    for (const item of items) {
+      const stem = safeName(item[field], used);
+      written.push(await writeNote(app, folder, stem, itemDoc(item, namesFor(item), type)));
+    }
+  };
+
+  await writeAll(settings.quests || [], folders.quests, "quest", "title");
+  await writeAll(settings.habits || [], folders.habits, "habit", "title");
+  await writeAll(settings.completedQuests || [], folders.completed, "quest", "title");
+  {
+    const used = new Set();
+    for (const skill of skills) {
+      const stem = safeName(skill.name, used);
+      written.push(await writeNote(app, folders.skills, stem, skillDoc(skill)));
+    }
   }
-
-  var usedHabits = new Set();
-  var habits = settings.habits || [];
-  for (var h = 0; h < habits.length; h++) {
-    var habit = habits[h];
-    written.push(await writeNote(app, folders.habits, safeName(habit.title, usedHabits), habitDoc(habit, namesFor(habit))));
-  }
-
-  var usedSkills = new Set();
-  for (var s = 0; s < skills.length; s++) {
-    written.push(await writeNote(app, folders.skills, safeName(skills[s].name, usedSkills), skillDoc(skills[s])));
-  }
-
-  var usedCompleted = new Set();
-  var completed = settings.completedQuests || [];
-  for (var c = 0; c < completed.length; c++) {
-    var done = completed[c];
-    written.push(await writeNote(app, folders.completed, safeName(done.title, usedCompleted), questDoc(done, namesFor(done))));
-  }
-
-  var level = typeof plugin.getLevel === "function" ? plugin.getLevel() : 1;
-  var profileName = settings.userProfileFileName || "User Profile";
+  const level = typeof plugin.getLevel === "function" ? plugin.getLevel() : 1;
+  const profileName = settings.userProfileFileName || "User Profile";
   written.push(await writeNote(app, folders.profile, profileName, profileDoc(settings, level)));
 
   return { files: written.length, paths: written };
 }
 
-module.exports = { exportMarkdown, safeName, frontmatter, questDoc, habitDoc, skillDoc };
+module.exports = { exportMarkdown, safeName, frontmatter, itemDoc, questDoc: (i, s) => itemDoc(i, s, "quest"), skillDoc };

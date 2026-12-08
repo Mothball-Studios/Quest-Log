@@ -85,8 +85,15 @@ npm run build   # bundle src/main.js → main.js
 npm run ship    # build, then copy main.js + styles.css + manifest.json into a vault
 ```
 
-There is no test folder. Checks run outside this repository, against a build a
-user would install, and the release gate is short:
+There is no test folder here. The checks live in a sibling checkout,
+`../quest-log-verify`, and run against this tree through a `src` symlink:
+
+```bash
+npm test    # 20 node:test checks: XP curve, merge rules, the save path
+python3 ../quest-log-verify/obsidian_e2e.py   # real Obsidian over CDP (port 9223)
+```
+
+The release gate is short:
 
 1. Fresh clone, `npm install`, `npm run build`, `npm run ship` into a scratch vault.
 2. Open the view, create a quest, complete it, run **Settings → Export**, and read
@@ -103,16 +110,22 @@ src/
   main.js      plugin entry: lifecycle, commands, migration, export/reset actions
   storage.js   data.json load/save, domain slices, legacy migration
   sync.js      external-change detection and 3-way merge
-  quests.js    quest CRUD + XP formula
-  habits.js    habit CRUD
-  skills.js    skill CRUD + skill XP curve
-  profile.js   hero XP/level math
+  records.js   quest + habit records: shape, CRUD, XP formula
+  quests.js    the quest domain (records.js)
+  habits.js    the habit domain (records.js)
+  curve.js     the one XP curve shape, hero and skills
+  profile.js   hero level, coins, rewards
+  skills.js    the skill track
+  xp.js        the numbers the UI prints (level titles, band progress)
   settings.js  settings domain + settings tab
   overlay.js   the overlay shell (shop, skill graph)
   render.js    the view: lists, modals, graph, shop
   export.js    markdown sidecars
 scripts/       ship.sh
 ```
+
+`src/` is hand-written. `main.js` is esbuild output: never port it back in.
+House rules for contributors and agents: [AGENTS.md](AGENTS.md).
 
 The repo is the source tree. The vault plugin folder is a deploy target: it holds
 `main.js`, `manifest.json`, `styles.css` and the runtime `data.json`, and it is

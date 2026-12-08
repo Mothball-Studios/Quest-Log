@@ -6,7 +6,9 @@
   "scripts": {
     "build": "esbuild src/main.js --bundle --outfile=main.js --external:obsidian --format=cjs --platform=node",
     "build:next": "esbuild src/main.js --bundle --outfile=main.js.next --external:obsidian --format=cjs --platform=node",
-    "ship": "bash scripts/ship.sh"
+    "ship": "bash scripts/ship.sh",
+    "test": "node --test ../quest-log-verify/test",
+    "check": "npm run build && npm test"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

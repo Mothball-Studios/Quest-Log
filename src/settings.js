@@ -86,16 +86,6 @@ async function saveSettings(plugin, settings) {
 }
 
 /**
- * Patch settings and persist.
- * @param {import('obsidian').Plugin} plugin
- * @param {object} patch
- */
-async function patchSettings(plugin, patch) {
-  const current = await loadSettings(plugin);
-  return saveSettings(plugin, { ...current, ...patch });
-}
-
-/**
  * Build PluginSettingTab class. Pass Obsidian exports from W7:
  *   const { QuestLogSettingTab } = createSettingTabModule(require("obsidian"));
  *   this.addSettingTab(new QuestLogSettingTab(this.app, this));
@@ -242,7 +232,7 @@ function createSettingTabModule(obsidian) {
 
       new Setting(containerEl)
         .setName("Skill Leveling Difficulty")
-        .setDesc("Adjust how quickly skills level up. Lower = faster, Higher = slower. (Default: 10)")
+        .setDesc("Adjust how quickly skills level up. Lower = faster, Higher = slower. (Default: 1)")
         .addSlider((slider) =>
           slider
             .setLimits(1, 20, 1)
@@ -362,6 +352,5 @@ module.exports = {
   normalizeSettings,
   loadSettings,
   saveSettings,
-  patchSettings,
   createSettingTabModule,
 };

@@ -94,198 +94,15 @@
   color: var(--ql-faint, #555);
 }
 
-.ql-textarea {
-  width: 100%;
-  min-height: 70px;
-  resize: vertical;
-  background-color: #111;
-  border: 1px solid #333;
-  padding: 12px 14px;
-  border-radius: 8px;
-  color: #ccc;
-  font-size: 14px;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.15s ease;
-  box-sizing: border-box;
-}
-.ql-textarea:focus {
-  border-color: var(--ql-accent, #3b82f6);
-}
-.ql-textarea::placeholder {
-  color: var(--ql-faint, #555);
-}
-
 /* Shared Buttons */
-.ql-btn.ql-btn {
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color 0.15s ease;
-  border: none;
-  outline: none;
-  box-shadow: none;
-}
-.ql-btn-secondary {
-  background-color: var(--ql-border, #2a2a2a);
-  color: #ccc;
-  border: 1px solid #3a3a3a;
-}
-.ql-btn-secondary:hover {
-  background-color: #333;
-}
-.ql-btn-primary {
-  background-color: var(--ql-accent, #3b82f6);
-  color: var(--ql-text, #fff);
-}
-.ql-btn-primary:hover {
-  background-color: var(--ql-accent-hover, #2563eb);
-}
-.ql-btn-danger {
-  background-color: var(--ql-danger, #ef4444);
-  color: var(--ql-text, #fff);
-}
-.ql-btn-danger:hover {
-  background-color: var(--ql-danger-hover, #dc2626);
-}
-.ql-btn-success {
-  background-color: var(--ql-success, #22c55e);
-  color: var(--ql-text, #fff);
-}
-.ql-btn-success:hover {
-  background-color: var(--ql-success-hover, #16a34a);
-}
-.ql-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.ql-btn svg {
-  width: 16px;
-  height: 16px;
-}
 
 /* ============================================================
    RESET MODAL
    ============================================================ */
 
-.reset-modal-content {
-  border-radius: 14px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 320px;
-}
-
-.reset-modal-header-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.reset-modal-warn-icon {
-  color: var(--ql-danger, #ef4444);
-}
-.reset-modal-warn-icon svg {
-  width: 24px;
-  height: 24px;
-}
-.reset-modal-header {
-  margin: 0;
-  font-size: 20px;
-  color: #fff;
-  font-weight: 600;
-}
-
-.reset-modal-desc {
-  color: #999;
-  font-size: 13px;
-  margin: 0;
-  line-height: 1.5;
-}
-
-.reset-modal-confirm-label {
-  color: #888;
-  font-size: 12px;
-  font-weight: bold;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 4px;
-}
-
-.reset-modal-hero-inline {
-  text-transform: none;
-  color: #fff;
-}
-
-.reset-modal-input {
-  width: 100%;
-  background-color: #111;
-  border: 1px solid #333;
-  border-radius: 8px;
-  padding: 12px 14px;
-  color: #fff;
-  font-size: 15px;
-  outline: none;
-  box-sizing: border-box;
-  transition: border-color 0.15s ease;
-}
-.reset-modal-input:focus {
-  border-color: var(--ql-danger, #ef4444);
-}
-.reset-modal-input::placeholder {
-  color: #555;
-}
-
-.reset-modal-btn-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.reset-modal-cancel-btn {
-  background-color: var(--ql-border, #2a2a2a);
-  color: #ccc;
-  border: 1px solid #3a3a3a;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 13px;
-}
-.reset-modal-cancel-btn:hover {
-  background-color: #333;
-}
-
-.reset-modal-confirm-btn {
-  background-color: var(--ql-danger, #ef4444);
-  color: #fff;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 13px;
-  transition: background-color 0.15s ease;
-}
-.reset-modal-confirm-btn:hover {
-  background-color: #dc2626;
-}
-.reset-modal-confirm-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 /* ============================================================
    TOP BAR & HAMBURGER MENU
    ============================================================ */
-
 
 .quest-log-topbar {
   display: flex;
@@ -380,10 +197,7 @@
 .quest-menu-item:hover {
   background-color: #252525;
 }
-.quest-menu-item.active-menu {
-  color: var(--ql-accent, #3b82f6);
-  background-color: rgba(59, 130, 246, 0.1);
-}
+
 .quest-menu-item svg {
   width: 18px;
   height: 18px;
@@ -600,7 +414,6 @@
   align-items: center;
   justify-content: center;
 }
-
 
 /* ============================================================
    QUEST CREATION MODAL
@@ -1063,14 +876,6 @@
   border-color: var(--ql-accent, #3b82f6);
 }
 
-.quest-detail-xp {
-  color: var(--ql-accent, #3b82f6);
-  font-size: 14px;
-  font-weight: bold;
-  white-space: nowrap;
-  padding-top: 4px;
-}
-
 .quest-detail-desc {
   width: 100%;
   background-color: #111;
@@ -1393,34 +1198,6 @@
   text-align: center;
   width: 100%;
   grid-column: 1 / -1;
-}
-
-.detail-skill-tag {
-  background-color: rgba(34, 197, 94, 0.2);
-  color: var(--ql-success, #22c55e);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.detail-skill-tag-remove {
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  opacity: 0.7;
-  display: flex;
-  align-items: center;
-}
-.detail-skill-tag-remove:hover {
-  opacity: 1;
-}
-.detail-skill-tag-remove svg {
-  width: 12px;
-  height: 12px;
 }
 
 /* Skills selector modal (opened from attach-skills plus) */
@@ -1966,9 +1743,7 @@
   white-space: nowrap;
   pointer-events: none;
 }
-.quest-detail-box .habit-detail-meta {
-  margin-top: 0;
-}
+
 .quest-detail-box .quest-detail-meta-text,
 .quest-detail-box .habit-detail-meta-text {
   color: #666;
@@ -2270,39 +2045,7 @@
 }
 
 /* Habit detail title row with delete icon */
-.habit-detail-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.habit-detail-title-row .quest-detail-title {
-  margin: 0;
-  flex: 1;
-}
 
-.habit-detail-title-delete.habit-detail-title-delete {
-  background: none;
-  border: none;
-  box-shadow: none;
-  color: #888;
-  cursor: pointer;
-  padding: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  transition: color 0.15s ease;
-}
-.habit-detail-title-delete:hover {
-  color: var(--ql-danger, #ef4444);
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
-}
-
-.habit-detail-meta {
-  text-align: center;
-  margin-top: 4px;
-}
 .quest-detail-meta-text,
 .habit-detail-meta-text {
   color: #666;
@@ -2324,7 +2067,6 @@
 .skill-span-full {
   grid-column: 1 / -1;
 }
-
 
 .skill-list-container {
   display: flex;
@@ -2553,25 +2295,6 @@
 }
 
 /* Legendary button */
-.quest-detail-legendary-btn.quest-detail-legendary-btn {
-  flex: 1;
-  background-color: #f59e0b;
-  color: #fff;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.quest-detail-legendary-btn:hover.quest-detail-legendary-btn {
-  background-color: #d97706;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
-}
 
 .skill-creation-info {
   background-color: #111;
@@ -2802,14 +2525,8 @@
   }
 
   /* Reset modal buttons */
-  .reset-modal-btn-row {
-    flex-direction: column;
-  }
-  .reset-modal-cancel-btn,
-  .reset-modal-confirm-btn {
-    width: 100%;
-    padding: 12px 20px;
-  }
+  
+  
 
   /* All Create FABs share one mobile baseline (match .quest-fab) */
   .quest-fab,
@@ -2873,118 +2590,10 @@
   background-color: #1f1f1f;
 }
 
-.xp-curve-full-btn {
-  background-color: var(--ql-border, #2a2a2a);
-  color: #ccc;
-  border: 1px solid #3a3a3a;
-  padding: 8px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-  width: 100%;
-  transition: background-color 0.2s;
-}
-
-.xp-curve-full-btn:hover {
-  background-color: #333;
-}
-
-.xp-curve-btn-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.xp-curve-btn-row .xp-curve-full-btn {
-  flex: 1;
-}
-
 /* ============================================================
    XP CURVE MODAL
    ============================================================ */
 
-.xp-curve-modal-content {
-  padding: 24px;
-  max-height: 80vh;
-  overflow-y: auto;
-  background-color: var(--ql-bg, #1a1a1c);
-  border-radius: 14px;
-  width: 90%;
-  max-width: 700px;
-}
-
-.xp-curve-modal-header h2 {
-  margin: 0 0 8px 0;
-  color: #fff;
-  font-size: 18px;
-}
-
-.xp-curve-modal-desc {
-  color: #888;
-  font-size: 12px;
-  margin: 0 0 16px 0;
-}
-
-.xp-curve-modal-table-wrapper {
-  max-height: 60vh;
-  overflow-y: auto;
-  border: 1px solid var(--ql-border, #2a2a2a);
-  border-radius: 8px;
-}
-
-.xp-curve-modal-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11px;
-}
-
-.xp-curve-modal-table th,
-.xp-curve-modal-table td {
-  padding: 4px 8px;
-  text-align: right;
-  border-bottom: 1px solid var(--ql-border, #2a2a2a);
-  border-right: 1px solid var(--ql-border, #2a2a2a);
-}
-
-.xp-curve-modal-table th:last-child,
-.xp-curve-modal-table td:last-child {
-  border-right: none;
-}
-
-.xp-curve-modal-table th {
-  background-color: #1a1a1a;
-  color: #888;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.xp-curve-modal-table tr:hover {
-  background-color: #1f1f1f;
-}
-
-.xp-curve-modal-btn-row {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.xp-curve-modal-close-btn {
-  background-color: var(--ql-border, #2a2a2a);
-  color: #ccc;
-  border: 1px solid #3a3a3a;
-  padding: 8px 20px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.xp-curve-modal-close-btn:hover {
-  background-color: #333;
-}
 /* Skill Graph Overlay (within Quest Log view) */
 .skill-graph-overlay {
   position: absolute;
@@ -3269,22 +2878,6 @@
 }
 
 /* Reset button */
-.skill-graph-picker-reset-btn {
-  background: var(--ql-skill, #22c55e);
-  color: #fff;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  width: 100%;
-  margin-top: 6px;
-  transition: background-color 0.15s ease;
-}
-.skill-graph-picker-reset-btn:hover {
-  background: var(--ql-skill-hover, #16a34a);
-}
 
 /* Chart section - main content area */
 .skill-graph-chart-section {

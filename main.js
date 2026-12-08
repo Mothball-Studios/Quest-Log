@@ -782,147 +782,45 @@ var require_sync = __commonJS({
   }
 });
 
-// src/skills.js
-var require_skills = __commonJS({
-  "src/skills.js"(exports2, module2) {
-    var { loadDomain, saveDomain } = require_storage();
-    var DOMAIN = "skills";
-    var SKILL_BASE = 100;
-    var SKILL_GROWTH = 1600;
-    var SKILL_EXPANSION_RATE = 1.15;
-    var SKILL_MAX_LEVEL = 100;
-    var XP_PHASE_THRESHOLD = 15;
+// src/curve.js
+var require_curve = __commonJS({
+  "src/curve.js"(exports2, module2) {
     function getXpMultiplier(difficulty) {
       const diff = difficulty || 10;
-      if (diff <= 10) {
-        return 0.5 + (diff - 1) * (1 / 18);
-      }
+      if (diff <= 10) return 0.5 + (diff - 1) / 18;
       return 1 + (diff - 10) * 0.1;
     }
-    function getSkillXpForLvl(lvl, difficulty = 10) {
-      if (lvl <= 0) return 0;
-      const mult = getXpMultiplier(difficulty);
-      if (lvl <= XP_PHASE_THRESHOLD) {
-        return Math.floor(lvl * (lvl + 1) / 2 * SKILL_BASE * mult);
-      }
-      const base = 12e3 * mult;
-      const ratio = Math.pow(SKILL_EXPANSION_RATE, lvl - XP_PHASE_THRESHOLD);
-      return Math.floor(base + SKILL_GROWTH * mult * (ratio - 1) / (SKILL_EXPANSION_RATE - 1));
-    }
-    function getSkillLevel(currentXp, difficulty = 10) {
-      const xp = currentXp || 0;
-      let lo = 0;
-      let hi = 1;
-      while (hi < SKILL_MAX_LEVEL && getSkillXpForLvl(hi, difficulty) <= xp) {
-        lo = hi;
-        hi = Math.min(SKILL_MAX_LEVEL, hi * 2);
-      }
-      while (lo < hi) {
-        const mid = lo + hi + 1 >> 1;
-        if (getSkillXpForLvl(mid, difficulty) <= xp) lo = mid;
-        else hi = mid - 1;
-      }
-      return Math.min(SKILL_MAX_LEVEL, lo + 1);
-    }
-    async function listSkills(plugin) {
-      const list = await loadDomain(plugin, DOMAIN);
-      return Array.isArray(list) ? list : [];
-    }
-    async function getSkill(plugin, id) {
-      return (await listSkills(plugin)).find((s) => s && s.id === id) || null;
-    }
-    function buildSkill(input) {
-      const name = String(input.name || "").trim();
-      if (!name) throw new Error("Skill name is required");
-      return {
-        id: input.id != null ? String(input.id) : Date.now().toString(),
-        name,
-        description: String(input.description || "").trim(),
-        xp: Number.isFinite(Number(input.xp)) ? Math.max(0, Number(input.xp)) : 0,
-        level: Number.isFinite(Number(input.level)) ? Math.max(1, Number(input.level)) : 1,
-        legendary: Boolean(input.legendary),
-        created: input.created || (/* @__PURE__ */ new Date()).toISOString()
-      };
-    }
-    async function createSkill(plugin, input) {
-      const skill = buildSkill(input);
-      const skills2 = await listSkills(plugin);
-      skills2.push(skill);
-      await saveDomain(plugin, DOMAIN, skills2);
-      return skill;
-    }
-    async function updateSkill(plugin, id, patch) {
-      const skills2 = await listSkills(plugin);
-      const idx = skills2.findIndex((s) => s && s.id === id);
-      if (idx === -1) throw new Error(`Skill not found: ${id}`);
-      const current = skills2[idx];
-      const next = { ...current, ...patch, id: current.id, created: current.created };
-      if (patch.name !== void 0) next.name = String(patch.name).trim() || current.name;
-      if (patch.description !== void 0) next.description = String(patch.description).trim();
-      if (patch.legendary !== void 0) next.legendary = Boolean(patch.legendary);
-      if (patch.xp !== void 0) next.xp = Math.max(0, Number(patch.xp) || 0);
-      if (patch.level !== void 0) next.level = Math.max(1, Number(patch.level) || 1);
-      skills2[idx] = next;
-      await saveDomain(plugin, DOMAIN, skills2);
-      return next;
-    }
-    async function deleteSkill(plugin, id) {
-      const skills2 = await listSkills(plugin);
-      const idx = skills2.findIndex((s) => s && s.id === id);
-      if (idx === -1) return null;
-      const [removed] = skills2.splice(idx, 1);
-      await saveDomain(plugin, DOMAIN, skills2);
-      return removed;
-    }
-    async function applyXpToSkills(plugin, xp, skillIds, difficulty = 10) {
-      if (!skillIds || skillIds.length === 0 || !xp) return [];
-      const skills2 = await listSkills(plugin);
-      const touched = [];
-      for (const skillId of skillIds) {
-        const skill = skills2.find((s) => s && s.id === skillId);
-        if (skill && !skill.legendary) {
-          skill.xp = (skill.xp || 0) + xp;
-          skill.level = getSkillLevel(skill.xp, difficulty);
-          touched.push(skill);
+    function makeCurve(cfg) {
+      const { triBase, expansionBase, growth, rate, threshold } = cfg;
+      const maxLevel = cfg.maxLevel || Infinity;
+      function xpForLvl(lvl, difficulty = 10) {
+        if (lvl <= 0) return 0;
+        const mult = getXpMultiplier(difficulty);
+        if (lvl <= threshold) {
+          return Math.floor(lvl * (lvl + 1) / 2 * triBase * mult);
         }
+        const ratio = Math.pow(rate, lvl - threshold);
+        return Math.floor(expansionBase * mult + growth * mult * (ratio - 1) / (rate - 1));
       }
-      if (touched.length) await saveDomain(plugin, DOMAIN, skills2);
-      return touched;
-    }
-    async function revokeSkillXp(plugin, xp, skillIds, difficulty = 10) {
-      if (!skillIds || skillIds.length === 0 || !xp) return [];
-      const skills2 = await listSkills(plugin);
-      const touched = [];
-      for (const skillId of skillIds) {
-        const skill = skills2.find((s) => s && s.id === skillId);
-        if (skill && !skill.legendary) {
-          skill.xp = Math.max(0, (skill.xp || 0) - xp);
-          skill.level = getSkillLevel(skill.xp, difficulty);
-          touched.push(skill);
+      function levelFor(xp, difficulty = 10) {
+        const value = xp || 0;
+        let lo = 0;
+        let hi = 1;
+        while (hi < maxLevel && xpForLvl(hi, difficulty) <= value) {
+          lo = hi;
+          hi = Math.min(maxLevel, hi * 2);
+          if (hi > 1e4) break;
         }
+        while (lo < hi) {
+          const mid = lo + hi + 1 >> 1;
+          if (xpForLvl(mid, difficulty) <= value) lo = mid;
+          else hi = mid - 1;
+        }
+        return Math.min(maxLevel, lo + 1);
       }
-      if (touched.length) await saveDomain(plugin, DOMAIN, skills2);
-      return touched;
+      return { name: cfg.name, xpForLvl, levelFor };
     }
-    async function saveSkills(plugin, list) {
-      await saveDomain(plugin, DOMAIN, Array.isArray(list) ? list : []);
-    }
-    module2.exports = {
-      DOMAIN,
-      SKILL_MAX_LEVEL,
-      getXpMultiplier,
-      getSkillXpForLvl,
-      getSkillLevel,
-      listSkills,
-      getSkill,
-      buildSkill,
-      createSkill,
-      updateSkill,
-      deleteSkill,
-      applyXpToSkills,
-      revokeSkillXp,
-      saveSkills
-    };
+    module2.exports = { getXpMultiplier, makeCurve };
   }
 });
 
@@ -930,13 +828,18 @@ var require_skills = __commonJS({
 var require_profile = __commonJS({
   "src/profile.js"(exports2, module2) {
     var { loadDomain, saveDomain } = require_storage();
-    var { getXpMultiplier } = require_skills();
+    var { getXpMultiplier, makeCurve } = require_curve();
     var DOMAIN = "profile";
-    var XP_BASE = 1e3;
-    var XP_GROWTH = 16e3;
-    var XP_EXPANSION_RATE = 1.2;
-    var XP_PHASE_THRESHOLD = 15;
-    var XP_TRI_MAX = 12e4;
+    var curve = makeCurve({
+      name: "hero",
+      triBase: 1e3,
+      expansionBase: 12e4,
+      growth: 16e3,
+      rate: 1.2,
+      threshold: 15
+    });
+    var getXpForLvl = curve.xpForLvl;
+    var getLevel = curve.levelFor;
     var DEFAULT_PROFILE = Object.freeze({
       heroName: "Hero",
       currentXp: 0,
@@ -944,32 +847,6 @@ var require_profile = __commonJS({
       coins: 0,
       rewards: []
     });
-    function getXpForLvl(lvl, difficulty = 10) {
-      if (lvl <= 0) return 0;
-      const mult = getXpMultiplier(difficulty);
-      if (lvl <= XP_PHASE_THRESHOLD) {
-        return Math.floor(lvl * (lvl + 1) / 2 * XP_BASE * mult);
-      }
-      const base = XP_TRI_MAX * mult;
-      const ratio = Math.pow(XP_EXPANSION_RATE, lvl - XP_PHASE_THRESHOLD);
-      return Math.floor(base + XP_GROWTH * mult * (ratio - 1) / (XP_EXPANSION_RATE - 1));
-    }
-    function getLevel(currentXp, difficulty = 10) {
-      const xp = currentXp || 0;
-      let lo = 0;
-      let hi = 1;
-      while (getXpForLvl(hi, difficulty) <= xp) {
-        lo = hi;
-        hi = hi * 2;
-        if (hi > 1e4) break;
-      }
-      while (lo < hi) {
-        const mid = lo + hi + 1 >> 1;
-        if (getXpForLvl(mid, difficulty) <= xp) lo = mid;
-        else hi = mid - 1;
-      }
-      return lo + 1;
-    }
     function generateXpCurveTable(difficulty = 10, maxLevel = 5) {
       const table = [];
       let prev = 0;
@@ -981,23 +858,14 @@ var require_profile = __commonJS({
       return table;
     }
     function normalizeProfile(raw) {
-      const base = {
-        heroName: DEFAULT_PROFILE.heroName,
-        currentXp: DEFAULT_PROFILE.currentXp,
-        questsCompleted: DEFAULT_PROFILE.questsCompleted,
-        coins: DEFAULT_PROFILE.coins,
-        rewards: []
-      };
+      const base = { ...DEFAULT_PROFILE, rewards: [] };
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
       if (raw.heroName !== void 0) {
-        const name = String(raw.heroName).trim();
-        base.heroName = name || DEFAULT_PROFILE.heroName;
+        base.heroName = String(raw.heroName).trim() || DEFAULT_PROFILE.heroName;
       }
-      if (raw.currentXp !== void 0) base.currentXp = Math.max(0, Number(raw.currentXp) || 0);
-      if (raw.questsCompleted !== void 0) {
-        base.questsCompleted = Math.max(0, Number(raw.questsCompleted) || 0);
+      for (const key of ["currentXp", "questsCompleted", "coins"]) {
+        if (raw[key] !== void 0) base[key] = Math.max(0, Number(raw[key]) || 0);
       }
-      if (raw.coins !== void 0) base.coins = Math.max(0, Number(raw.coins) || 0);
       if (Array.isArray(raw.rewards)) base.rewards = raw.rewards;
       return base;
     }
@@ -1009,29 +877,17 @@ var require_profile = __commonJS({
       await saveDomain(plugin, DOMAIN, normalized);
       return normalized;
     }
-    async function patchProfile(plugin, patch) {
-      const current = await loadProfile(plugin);
-      return saveProfile(plugin, { ...current, ...patch });
-    }
-    async function setHeroName(plugin, name) {
-      const trimmed = String(name || "").trim() || "Hero";
-      return patchProfile(plugin, { heroName: trimmed });
-    }
     async function awardXp(plugin, xp, opts = {}) {
       const amount = Math.max(0, Number(xp) || 0);
       const difficulty = opts.difficulty != null ? Number(opts.difficulty) : 10;
-      const grantCoins = Boolean(opts.grantCoins);
       const profile2 = await loadProfile(plugin);
       const levelBefore = getLevel(profile2.currentXp, difficulty);
       profile2.currentXp += amount;
-      if (grantCoins && amount > 0) {
-        const coins = Math.max(1, Math.min(50, Math.round(amount / 1e4)));
-        profile2.coins += coins;
+      if (opts.grantCoins && amount > 0) {
+        profile2.coins += Math.max(1, Math.min(50, Math.round(amount / 1e4)));
       }
       const levelAfter = getLevel(profile2.currentXp, difficulty);
-      if (levelAfter > levelBefore) {
-        profile2.coins += levelAfter * 10;
-      }
+      if (levelAfter > levelBefore) profile2.coins += levelAfter * 10;
       await saveProfile(plugin, profile2);
       return {
         profile: profile2,
@@ -1039,48 +895,6 @@ var require_profile = __commonJS({
         levelBefore,
         levelAfter
       };
-    }
-    async function revokeXp(plugin, xp, opts = {}) {
-      const amount = Math.max(0, Number(xp) || 0);
-      const grantCoins = Boolean(opts.grantCoins);
-      const profile2 = await loadProfile(plugin);
-      profile2.currentXp = Math.max(0, profile2.currentXp - amount);
-      if (grantCoins && amount > 0) {
-        const coins = Math.max(1, Math.min(50, Math.round(amount / 1e4)));
-        profile2.coins = Math.max(0, profile2.coins - coins);
-      }
-      await saveProfile(plugin, profile2);
-      return profile2;
-    }
-    async function incrementQuestsCompleted(plugin, delta = 1) {
-      const profile2 = await loadProfile(plugin);
-      profile2.questsCompleted = Math.max(0, profile2.questsCompleted + delta);
-      await saveProfile(plugin, profile2);
-      return profile2;
-    }
-    async function addReward(plugin, input) {
-      const name = String(input.name || "").trim();
-      if (!name) throw new Error("Reward name is required");
-      const profile2 = await loadProfile(plugin);
-      const reward = {
-        id: input.id != null ? String(input.id) : Date.now().toString(),
-        name,
-        description: String(input.description || "").trim(),
-        price: Math.max(1, parseInt(input.price, 10) || 1),
-        stock: input.stock === null || input.stock === void 0 || input.stock === "" ? null : Math.max(1, parseInt(input.stock, 10) || 1),
-        createdAt: input.createdAt || (/* @__PURE__ */ new Date()).toISOString()
-      };
-      profile2.rewards.push(reward);
-      await saveProfile(plugin, profile2);
-      return reward;
-    }
-    async function removeReward(plugin, id) {
-      const profile2 = await loadProfile(plugin);
-      const idx = profile2.rewards.findIndex((r) => r && r.id === id);
-      if (idx === -1) return null;
-      const [removed] = profile2.rewards.splice(idx, 1);
-      await saveProfile(plugin, profile2);
-      return removed;
     }
     module2.exports = {
       DOMAIN,
@@ -1092,13 +906,7 @@ var require_profile = __commonJS({
       normalizeProfile,
       loadProfile,
       saveProfile,
-      patchProfile,
-      setHeroName,
-      awardXp,
-      revokeXp,
-      incrementQuestsCompleted,
-      addReward,
-      removeReward
+      awardXp
     };
   }
 });
@@ -1165,10 +973,6 @@ var require_settings = __commonJS({
       const normalized = normalizeSettings(settings);
       await saveDomain(plugin, DOMAIN, normalized);
       return normalized;
-    }
-    async function patchSettings(plugin, patch) {
-      const current = await loadSettings2(plugin);
-      return saveSettings2(plugin, { ...current, ...patch });
     }
     function createSettingTabModule2(obsidian) {
       const { PluginSettingTab, Setting } = obsidian;
@@ -1276,7 +1080,7 @@ var require_settings = __commonJS({
             settings.userDifficulty || 10,
             "User XP Curve (Levels 1-5)"
           );
-          new Setting(containerEl).setName("Skill Leveling Difficulty").setDesc("Adjust how quickly skills level up. Lower = faster, Higher = slower. (Default: 10)").addSlider(
+          new Setting(containerEl).setName("Skill Leveling Difficulty").setDesc("Adjust how quickly skills level up. Lower = faster, Higher = slower. (Default: 1)").addSlider(
             (slider) => slider.setLimits(1, 20, 1).setValue(settings.skillDifficulty || 10).setDynamicTooltip().onChange(async (value) => {
               settings.skillDifficulty = value;
               await this._save(settings);
@@ -1369,180 +1173,99 @@ var require_settings = __commonJS({
       normalizeSettings,
       loadSettings: loadSettings2,
       saveSettings: saveSettings2,
-      patchSettings,
       createSettingTabModule: createSettingTabModule2
     };
+  }
+});
+
+// src/records.js
+var require_records = __commonJS({
+  "src/records.js"(exports2, module2) {
+    var { loadDomain, saveDomain } = require_storage();
+    function clampStat(n) {
+      const v = Number(n);
+      if (!Number.isFinite(v)) return 3;
+      return Math.max(1, Math.min(5, Math.round(v)));
+    }
+    function calcQuestXp(d, u, i) {
+      const sum = clampStat(d) + clampStat(u) + clampStat(i);
+      if (sum <= 3) return 100;
+      if (sum >= 15) return 5e5;
+      return Math.round(100 * Math.pow(5e3, (sum - 3) / 12));
+    }
+    function makeStore(spec) {
+      const { active, completed, repeatable } = spec;
+      async function list(plugin, name) {
+        const value = await loadDomain(plugin, name);
+        return Array.isArray(value) ? value : [];
+      }
+      const listActive = (plugin) => list(plugin, active);
+      const listCompleted = (plugin) => list(plugin, completed);
+      const saveActive = (plugin, items) => saveDomain(plugin, active, Array.isArray(items) ? items : []);
+      const saveCompleted = (plugin, items) => saveDomain(plugin, completed, Array.isArray(items) ? items : []);
+      const getActive = async (plugin, id) => (await listActive(plugin)).find((it) => it && it.id === id) || null;
+      function build(input) {
+        const title = String(input.title || "").trim();
+        if (!title) throw new Error("A title is required");
+        const difficulty = clampStat(input.difficulty ?? 3);
+        const urgency = clampStat(input.urgency ?? 3);
+        const impact = clampStat(input.impact ?? 3);
+        return {
+          id: input.id != null ? String(input.id) : Date.now().toString(),
+          title,
+          description: String(input.description || "").trim(),
+          difficulty,
+          urgency,
+          impact,
+          xp: calcQuestXp(difficulty, urgency, impact),
+          created: input.created || (/* @__PURE__ */ new Date()).toISOString(),
+          skillIds: Array.isArray(input.skillIds) ? input.skillIds.map(String) : []
+        };
+      }
+      async function create(plugin, input) {
+        const item = build(input);
+        const items = await listActive(plugin);
+        items.push(item);
+        await saveActive(plugin, items);
+        return item;
+      }
+      return {
+        active,
+        completed,
+        calcQuestXp,
+        clampStat,
+        build,
+        listActive,
+        listCompleted,
+        getActive,
+        create,
+        saveActive,
+        saveCompleted
+      };
+    }
+    module2.exports = { makeStore, calcQuestXp, clampStat };
   }
 });
 
 // src/quests.js
 var require_quests = __commonJS({
   "src/quests.js"(exports2, module2) {
-    var {
-      loadDomain,
-      saveDomain
-    } = require_storage();
-    var ACTIVE = "active_quests";
-    var COMPLETED = "completed_quests";
-    function calcQuestXp(d, u, i) {
-      const difficulty = clampStat(d);
-      const urgency = clampStat(u);
-      const impact = clampStat(i);
-      const sum = difficulty + urgency + impact;
-      if (sum <= 3) return 100;
-      if (sum >= 15) return 5e5;
-      const exp = (sum - 3) / 12;
-      return Math.round(100 * Math.pow(5e3, exp));
-    }
-    function clampStat(n) {
-      const v = Number(n);
-      if (!Number.isFinite(v)) return 3;
-      return Math.max(1, Math.min(5, Math.round(v)));
-    }
-    async function listActive(plugin) {
-      const list = await loadDomain(plugin, ACTIVE);
-      return Array.isArray(list) ? list : [];
-    }
-    async function listCompleted(plugin) {
-      const list = await loadDomain(plugin, COMPLETED);
-      return Array.isArray(list) ? list : [];
-    }
-    async function getActive(plugin, id) {
-      const list = await listActive(plugin);
-      return list.find((q) => q && q.id === id) || null;
-    }
-    async function getCompleted(plugin, id) {
-      const list = await listCompleted(plugin);
-      return list.find((q) => q && q.id === id) || null;
-    }
-    function buildQuest(input) {
-      const title = String(input.title || "").trim();
-      if (!title) {
-        throw new Error("Quest title is required");
-      }
-      const difficulty = clampStat(input.difficulty ?? 3);
-      const urgency = clampStat(input.urgency ?? 3);
-      const impact = clampStat(input.impact ?? 3);
-      const skillIds = Array.isArray(input.skillIds) ? input.skillIds.map(String) : [];
-      return {
-        id: input.id != null ? String(input.id) : Date.now().toString(),
-        title,
-        description: String(input.description || "").trim(),
-        difficulty,
-        urgency,
-        impact,
-        xp: calcQuestXp(difficulty, urgency, impact),
-        created: input.created || (/* @__PURE__ */ new Date()).toISOString(),
-        skillIds
-      };
-    }
-    async function createQuest(plugin, input) {
-      const quest = buildQuest(input);
-      const active = await listActive(plugin);
-      active.push(quest);
-      await saveDomain(plugin, ACTIVE, active);
-      return quest;
-    }
-    async function updateQuest(plugin, id, patch) {
-      const active = await listActive(plugin);
-      const idx = active.findIndex((q) => q && q.id === id);
-      if (idx === -1) {
-        throw new Error(`Active quest not found: ${id}`);
-      }
-      const current = active[idx];
-      const next = {
-        ...current,
-        ...patch,
-        id: current.id,
-        created: current.created
-      };
-      if (patch.title !== void 0) {
-        next.title = String(patch.title).trim() || current.title;
-      }
-      if (patch.description !== void 0) {
-        next.description = String(patch.description).trim();
-      }
-      if (patch.difficulty !== void 0) next.difficulty = clampStat(patch.difficulty);
-      if (patch.urgency !== void 0) next.urgency = clampStat(patch.urgency);
-      if (patch.impact !== void 0) next.impact = clampStat(patch.impact);
-      if (patch.skillIds !== void 0) {
-        next.skillIds = Array.isArray(patch.skillIds) ? patch.skillIds.map(String) : [];
-      }
-      next.xp = calcQuestXp(next.difficulty, next.urgency, next.impact);
-      active[idx] = next;
-      await saveDomain(plugin, ACTIVE, active);
-      return next;
-    }
-    async function deleteActive(plugin, id) {
-      const active = await listActive(plugin);
-      const idx = active.findIndex((q) => q && q.id === id);
-      if (idx === -1) return null;
-      const [removed] = active.splice(idx, 1);
-      await saveDomain(plugin, ACTIVE, active);
-      return removed;
-    }
-    async function deleteCompleted(plugin, id) {
-      const completed = await listCompleted(plugin);
-      const idx = completed.findIndex((q) => q && q.id === id);
-      if (idx === -1) return null;
-      const [removed] = completed.splice(idx, 1);
-      await saveDomain(plugin, COMPLETED, completed);
-      return removed;
-    }
-    async function completeQuest(plugin, id) {
-      const active = await listActive(plugin);
-      const idx = active.findIndex((q) => q && q.id === id);
-      if (idx === -1) {
-        throw new Error(`Active quest not found: ${id}`);
-      }
-      const [quest] = active.splice(idx, 1);
-      const completedQuest = {
-        ...quest,
-        completedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      const completed = await listCompleted(plugin);
-      completed.push(completedQuest);
-      await saveDomain(plugin, ACTIVE, active);
-      await saveDomain(plugin, COMPLETED, completed);
-      return completedQuest;
-    }
-    async function uncompleteQuest(plugin, id) {
-      const completed = await listCompleted(plugin);
-      const idx = completed.findIndex((q) => q && q.id === id);
-      if (idx === -1) {
-        throw new Error(`Completed quest not found: ${id}`);
-      }
-      const [restored] = completed.splice(idx, 1);
-      const { completedAt: _done, ...activeQuest } = restored;
-      const active = await listActive(plugin);
-      active.push(activeQuest);
-      await saveDomain(plugin, COMPLETED, completed);
-      await saveDomain(plugin, ACTIVE, active);
-      return activeQuest;
-    }
-    async function saveActive(plugin, list) {
-      await saveDomain(plugin, ACTIVE, Array.isArray(list) ? list : []);
-    }
-    async function saveCompleted(plugin, list) {
-      await saveDomain(plugin, COMPLETED, Array.isArray(list) ? list : []);
-    }
+    var { makeStore, calcQuestXp } = require_records();
+    var store = makeStore({
+      active: "active_quests",
+      completed: "completed_quests",
+      repeatable: false
+    });
     module2.exports = {
-      ACTIVE,
-      COMPLETED,
+      ACTIVE: store.active,
+      COMPLETED: store.completed,
       calcQuestXp,
-      buildQuest,
-      listActive,
-      listCompleted,
-      getActive,
-      getCompleted,
-      createQuest,
-      updateQuest,
-      deleteActive,
-      deleteCompleted,
-      completeQuest,
-      uncompleteQuest,
-      saveActive,
-      saveCompleted
+      buildQuest: store.build,
+      listActive: store.listActive,
+      listCompleted: store.listCompleted,
+      createQuest: store.create,
+      saveActive: store.saveActive,
+      saveCompleted: store.saveCompleted
     };
   }
 });
@@ -1550,139 +1273,58 @@ var require_quests = __commonJS({
 // src/habits.js
 var require_habits = __commonJS({
   "src/habits.js"(exports2, module2) {
+    var { makeStore } = require_records();
+    var store = makeStore({
+      active: "habits",
+      completed: "completed_habits",
+      repeatable: true
+    });
+    module2.exports = {
+      ACTIVE: store.active,
+      COMPLETED: store.completed,
+      buildHabit: store.build,
+      listActive: store.listActive,
+      listCompleted: store.listCompleted,
+      createHabit: store.create,
+      saveActive: store.saveActive,
+      saveCompleted: store.saveCompleted
+    };
+  }
+});
+
+// src/skills.js
+var require_skills = __commonJS({
+  "src/skills.js"(exports2, module2) {
     var { loadDomain, saveDomain } = require_storage();
-    var { calcQuestXp } = require_quests();
-    var ACTIVE = "habits";
-    var COMPLETED = "completed_habits";
-    function clampStat(n) {
-      const v = Number(n);
-      if (!Number.isFinite(v)) return 3;
-      return Math.max(1, Math.min(5, Math.round(v)));
-    }
-    async function listActive(plugin) {
-      const list = await loadDomain(plugin, ACTIVE);
+    var { getXpMultiplier, makeCurve } = require_curve();
+    var DOMAIN = "skills";
+    var SKILL_MAX_LEVEL = 100;
+    var curve = makeCurve({
+      name: "skill",
+      triBase: 100,
+      expansionBase: 12e3,
+      growth: 1600,
+      rate: 1.15,
+      threshold: 15,
+      maxLevel: SKILL_MAX_LEVEL
+    });
+    var getSkillXpForLvl = curve.xpForLvl;
+    var getSkillLevel = curve.levelFor;
+    async function listSkills(plugin) {
+      const list = await loadDomain(plugin, DOMAIN);
       return Array.isArray(list) ? list : [];
     }
-    async function listCompleted(plugin) {
-      const list = await loadDomain(plugin, COMPLETED);
-      return Array.isArray(list) ? list : [];
-    }
-    async function getActive(plugin, id) {
-      return (await listActive(plugin)).find((h) => h && h.id === id) || null;
-    }
-    async function getCompleted(plugin, id, completedAt) {
-      const list = await listCompleted(plugin);
-      return list.find(
-        (h) => h && h.id === id && (completedAt == null || h.completedAt === completedAt)
-      ) || null;
-    }
-    function buildHabit(input) {
-      const title = String(input.title || "").trim();
-      if (!title) throw new Error("Habit title is required");
-      const difficulty = clampStat(input.difficulty ?? 3);
-      const urgency = clampStat(input.urgency ?? 3);
-      const impact = clampStat(input.impact ?? 3);
-      return {
-        id: input.id != null ? String(input.id) : Date.now().toString(),
-        title,
-        description: String(input.description || "").trim(),
-        difficulty,
-        urgency,
-        impact,
-        xp: calcQuestXp(difficulty, urgency, impact),
-        created: input.created || (/* @__PURE__ */ new Date()).toISOString(),
-        skillIds: Array.isArray(input.skillIds) ? input.skillIds.map(String) : []
-      };
-    }
-    async function createHabit(plugin, input) {
-      const habit = buildHabit(input);
-      const active = await listActive(plugin);
-      active.push(habit);
-      await saveDomain(plugin, ACTIVE, active);
-      return habit;
-    }
-    async function updateHabit(plugin, id, patch) {
-      const active = await listActive(plugin);
-      const idx = active.findIndex((h) => h && h.id === id);
-      if (idx === -1) throw new Error(`Active habit not found: ${id}`);
-      const current = active[idx];
-      const next = { ...current, ...patch, id: current.id, created: current.created };
-      if (patch.title !== void 0) next.title = String(patch.title).trim() || current.title;
-      if (patch.description !== void 0) next.description = String(patch.description).trim();
-      if (patch.difficulty !== void 0) next.difficulty = clampStat(patch.difficulty);
-      if (patch.urgency !== void 0) next.urgency = clampStat(patch.urgency);
-      if (patch.impact !== void 0) next.impact = clampStat(patch.impact);
-      if (patch.skillIds !== void 0) {
-        next.skillIds = Array.isArray(patch.skillIds) ? patch.skillIds.map(String) : [];
-      }
-      next.xp = calcQuestXp(next.difficulty, next.urgency, next.impact);
-      active[idx] = next;
-      await saveDomain(plugin, ACTIVE, active);
-      return next;
-    }
-    async function deleteActive(plugin, id) {
-      const active = await listActive(plugin);
-      const idx = active.findIndex((h) => h && h.id === id);
-      if (idx === -1) return null;
-      const [removed] = active.splice(idx, 1);
-      await saveDomain(plugin, ACTIVE, active);
-      return removed;
-    }
-    async function deleteCompleted(plugin, id, completedAt) {
-      const completed = await listCompleted(plugin);
-      const idx = completed.findIndex(
-        (h) => h && h.id === id && (completedAt == null || h.completedAt === completedAt)
-      );
-      if (idx === -1) return null;
-      const [removed] = completed.splice(idx, 1);
-      await saveDomain(plugin, COMPLETED, completed);
-      return removed;
-    }
-    async function completeHabit(plugin, id) {
-      const active = await listActive(plugin);
-      const habit = active.find((h) => h && h.id === id);
-      if (!habit) throw new Error(`Active habit not found: ${id}`);
-      const completedHabit = {
-        ...habit,
-        completedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      const completed = await listCompleted(plugin);
-      completed.push(completedHabit);
-      await saveDomain(plugin, COMPLETED, completed);
-      return completedHabit;
-    }
-    async function uncompleteHabit(plugin, id, completedAt) {
-      const completed = await listCompleted(plugin);
-      const idx = completed.findIndex(
-        (h) => h && h.id === id && (completedAt == null || h.completedAt === completedAt)
-      );
-      if (idx === -1) throw new Error(`Completed habit not found: ${id}`);
-      const [removed] = completed.splice(idx, 1);
-      await saveDomain(plugin, COMPLETED, completed);
-      return removed;
-    }
-    async function saveActive(plugin, list) {
-      await saveDomain(plugin, ACTIVE, Array.isArray(list) ? list : []);
-    }
-    async function saveCompleted(plugin, list) {
-      await saveDomain(plugin, COMPLETED, Array.isArray(list) ? list : []);
+    async function saveSkills(plugin, list) {
+      await saveDomain(plugin, DOMAIN, Array.isArray(list) ? list : []);
     }
     module2.exports = {
-      ACTIVE,
-      COMPLETED,
-      buildHabit,
-      listActive,
-      listCompleted,
-      getActive,
-      getCompleted,
-      createHabit,
-      updateHabit,
-      deleteActive,
-      deleteCompleted,
-      completeHabit,
-      uncompleteHabit,
-      saveActive,
-      saveCompleted
+      DOMAIN,
+      SKILL_MAX_LEVEL,
+      getXpMultiplier,
+      getSkillXpForLvl,
+      getSkillLevel,
+      listSkills,
+      saveSkills
     };
   }
 });
@@ -1795,6 +1437,101 @@ var require_overlay = __commonJS({
   }
 });
 
+// src/xp.js
+var require_xp = __commonJS({
+  "src/xp.js"(exports2, module2) {
+    var profile2 = require_profile();
+    var skills2 = require_skills();
+    var DIFFICULTY_LABELS = ["Trivial", "Easy", "Medium", "Hard", "Legendary"];
+    var URGENCY_LABELS = ["Relaxed", "Soon", "Urgent", "Critical", "Immediate"];
+    var IMPACT_LABELS = ["Minor", "Notable", "Major", "Epic", "Legendary"];
+    var LEVEL_TITLES = [
+      "Novice Adventurer",
+      "Novice Adventurer",
+      "Novice Adventurer",
+      "Novice Adventurer",
+      "Apprentice",
+      "Apprentice",
+      "Apprentice",
+      "Apprentice",
+      "Apprentice",
+      "Journeyman",
+      "Journeyman",
+      "Journeyman",
+      "Journeyman",
+      "Journeyman",
+      "Veteran",
+      "Veteran",
+      "Veteran",
+      "Veteran",
+      "Veteran",
+      "Master",
+      "Master",
+      "Master",
+      "Master",
+      "Master",
+      "Grandmaster",
+      "Grandmaster",
+      "Grandmaster",
+      "Grandmaster",
+      "Grandmaster",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Champion",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Mythic",
+      "Legendary"
+    ];
+    function levelTitle(level) {
+      return LEVEL_TITLES[Math.min(level, 50)] || "Legendary";
+    }
+    function xpProgress(xp, difficulty = 10) {
+      const level = profile2.getLevel(xp, difficulty);
+      const xpFromPrev = profile2.getXpForLvl(level - 1, difficulty);
+      const xpForNext = profile2.getXpForLvl(level, difficulty);
+      const xpNeeded = Math.max(0, xpForNext - xpFromPrev);
+      const raw = (xp || 0) - xpFromPrev;
+      const into = xpNeeded > 0 ? Math.min(xpNeeded, Math.max(0, raw)) : 0;
+      const pct = xpNeeded > 0 ? Math.min(100, Math.max(0, into / xpNeeded * 100)) : 100;
+      return { level, xpForNext, xpFromPrev, xpNeeded, into, pct };
+    }
+    function skillXpProgress(skill, difficulty = 10) {
+      const xp = skill.xp || 0;
+      const level = skills2.getSkillLevel(xp, difficulty);
+      if (skill.level !== level) skill.level = level;
+      const xpForCurrent = skills2.getSkillXpForLvl(level - 1, difficulty);
+      const xpForNext = skills2.getSkillXpForLvl(level, difficulty);
+      const xpNeeded = Math.max(0, xpForNext - xpForCurrent);
+      const progress = Math.min(xpNeeded, Math.max(0, xp - xpForCurrent));
+      const pct = xpNeeded > 0 ? Math.min(100, Math.max(0, progress / xpNeeded * 100)) : 100;
+      return { xp, level, xpForCurrent, xpForNext, xpNeeded, xpProgress: progress, pct };
+    }
+    module2.exports = {
+      DIFFICULTY_LABELS,
+      URGENCY_LABELS,
+      IMPACT_LABELS,
+      levelTitle,
+      xpProgress,
+      skillXpProgress
+    };
+  }
+});
+
 // src/render.js
 var require_render = __commonJS({
   "src/render.js"(exports2, module2) {
@@ -1804,18 +1541,8 @@ var require_render = __commonJS({
     var profile2 = require_profile();
     var skills2 = require_skills();
     var quests2 = require_quests();
+    var xp = require_xp();
     var QUESTLOG_VIEW_TYPE2 = "quest-log-view";
-    async function loadSnapshot(plugin) {
-      return {
-        settings: await loadDomain(plugin, "settings"),
-        profile: await loadDomain(plugin, "profile"),
-        quests: await loadDomain(plugin, "active_quests"),
-        completedQuests: await loadDomain(plugin, "completed_quests"),
-        habits: await loadDomain(plugin, "habits"),
-        completedHabits: await loadDomain(plugin, "completed_habits"),
-        skills: await loadDomain(plugin, "skills")
-      };
-    }
     function registerQuestLogView2(plugin, obsidian) {
       const { QuestLogView } = createRenderModule(obsidian);
       plugin.registerView(QUESTLOG_VIEW_TYPE2, (leaf) => new QuestLogView(leaf, plugin));
@@ -1823,153 +1550,14 @@ var require_render = __commonJS({
     }
     function createRenderModule(obsidianNS) {
       const { ItemView, Notice: Notice2, setIcon } = obsidianNS;
-      function __name(fn, _n) {
-        return fn;
-      }
-      function __publicField(obj, key, val) {
-        obj[key] = val;
-        return val;
-      }
-      var _Xp = class _Xp {
-        static getXpMultiplier(difficulty) {
-          return profile2.getXpMultiplier(difficulty);
-        }
-        static getXpForLvl(lvl, difficulty = 10) {
-          return profile2.getXpForLvl(lvl, difficulty);
-        }
-        static getLevel(currentXp, difficulty = 10) {
-          return profile2.getLevel(currentXp, difficulty);
-        }
-        static xpProgress(level, xp, difficulty = 10) {
-          const derivedLevel = this.getLevel(xp, difficulty);
-          const xpFromPrev = this.getXpForLvl(derivedLevel - 1, difficulty);
-          const xpForNext = this.getXpForLvl(derivedLevel, difficulty);
-          const xpNeeded = Math.max(0, xpForNext - xpFromPrev);
-          const rawProgress = (xp || 0) - xpFromPrev;
-          const into = xpNeeded > 0 ? Math.min(xpNeeded, Math.max(0, rawProgress)) : 0;
-          const pct = xpNeeded > 0 ? Math.min(100, Math.max(0, into / xpNeeded * 100)) : 100;
-          return { xpForNext, xpFromPrev, xpNeeded, into, pct, level: derivedLevel };
-        }
-        static generateXpCurveTable(difficulty = 10, maxLevel = 50) {
-          return profile2.generateXpCurveTable(difficulty, maxLevel);
-        }
-        static getNextMilestones(currentXp, difficulty = 10, count = 8) {
-          const currentLevel = this.getLevel(currentXp, difficulty);
-          const milestones = [];
-          for (let i = 1; i <= count; i++) {
-            const targetLevel = currentLevel + i;
-            const totalXp = this.getXpForLvl(targetLevel, difficulty);
-            const xpRemaining = totalXp - currentXp;
-            if (xpRemaining > 0) {
-              milestones.push({ level: targetLevel, totalXp, xpRemaining });
-            }
-          }
-          return milestones;
-        }
-        static getSkillXpForLvl(lvl, difficulty = 10) {
-          return skills2.getSkillXpForLvl(lvl, difficulty);
-        }
-        static getSkillLevel(currentXp, difficulty = 10) {
-          return skills2.getSkillLevel(currentXp, difficulty);
-        }
-        static getSkillXpProgress(skill, difficulty = 10) {
-          const xp = skill.xp || 0;
-          const level = this.getSkillLevel(xp, difficulty);
-          if (skill.level !== level) skill.level = level;
-          const xpForCurrent = this.getSkillXpForLvl(level - 1, difficulty);
-          const xpForNext = this.getSkillXpForLvl(level, difficulty);
-          const xpNeeded = Math.max(0, xpForNext - xpForCurrent);
-          const rawProgress = xp - xpForCurrent;
-          const xpProgress = xpNeeded > 0 ? Math.min(xpNeeded, Math.max(0, rawProgress)) : 0;
-          const pct = xpNeeded > 0 ? Math.min(100, Math.max(0, xpProgress / xpNeeded * 100)) : 100;
-          return {
-            xp,
-            level,
-            xpForCurrent,
-            xpForNext,
-            xpNeeded,
-            xpProgress,
-            pct
-          };
-        }
-        static calcXp(d, u, i) {
-          return quests2.calcQuestXp(d, u, i);
-        }
-        static getLevelTitle(lvl) {
-          return this._LEVEL_TITLES[Math.min(lvl, 50)] || "Legendary";
-        }
-      };
-      __name(_Xp, "Xp");
-      _Xp.DIFFICULTY_LABELS = ["Trivial", "Easy", "Medium", "Hard", "Legendary"];
-      _Xp.URGENCY_LABELS = ["Relaxed", "Soon", "Urgent", "Critical", "Immediate"];
-      _Xp.IMPACT_LABELS = ["Minor", "Notable", "Major", "Epic", "Legendary"];
-      _Xp._LEVEL_TITLES = [
-        "Novice Adventurer",
-        "Novice Adventurer",
-        "Novice Adventurer",
-        "Novice Adventurer",
-        "Apprentice",
-        "Apprentice",
-        "Apprentice",
-        "Apprentice",
-        "Apprentice",
-        "Journeyman",
-        "Journeyman",
-        "Journeyman",
-        "Journeyman",
-        "Journeyman",
-        "Veteran",
-        "Veteran",
-        "Veteran",
-        "Veteran",
-        "Veteran",
-        "Master",
-        "Master",
-        "Master",
-        "Master",
-        "Master",
-        "Grandmaster",
-        "Grandmaster",
-        "Grandmaster",
-        "Grandmaster",
-        "Grandmaster",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Champion",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Mythic",
-        "Legendary"
-      ];
-      var Xp = _Xp;
-      function stars(n) {
-        return "\u2B50".repeat(n);
-      }
-      __name(stars, "stars");
       function safeName(str) {
         return String(str || "").replace(/[\\/:*?"<>|]/g, "-");
       }
-      __name(safeName, "safeName");
       function uniqueStem(list, title, id, key) {
         const base = safeName(title);
         const clash = (list || []).some((item) => item.id !== id && safeName(item[key]) === base);
         return clash ? `${base}-${id}` : base;
       }
-      __name(uniqueStem, "uniqueStem");
       function formatDate(dateStr) {
         return new Date(dateStr).toLocaleDateString("en-US", {
           month: "short",
@@ -1977,22 +1565,7 @@ var require_render = __commonJS({
           year: "numeric"
         });
       }
-      __name(formatDate, "formatDate");
-      function formatHabitTimestamp(dateStr) {
-        const d = new Date(dateStr);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, "0");
-        const dd = String(d.getDate()).padStart(2, "0");
-        let h = d.getHours();
-        const m = String(d.getMinutes()).padStart(2, "0");
-        const s = String(d.getSeconds()).padStart(2, "0");
-        const ms = String(d.getMilliseconds()).padStart(3, "0");
-        const ampm = h >= 12 ? "PM" : "AM";
-        h = h % 12 || 12;
-        return `${yyyy}-${mm}-${dd} ${String(h).padStart(2, "0")}_${m}_${s}_${ms} ${ampm}`;
-      }
-      __name(formatHabitTimestamp, "formatHabitTimestamp");
-      var _SkillRadarChart = class _SkillRadarChart {
+      var SkillRadarChart = class SkillRadarChart {
         /**
          * @param {HTMLElement} container - The container element to render into
          * @param {Array} skills - Array of skill objects { name, level, xp, legendary? }
@@ -2303,11 +1876,11 @@ var require_render = __commonJS({
          * Add click and hover event listeners
          */
         addEventListeners(svg) {
-          const handleSkillClick = /* @__PURE__ */ __name((index) => {
+          const handleSkillClick = (index) => {
             if (this.onSkillClick && this.displaySkills[index]) {
               this.onSkillClick(this.displaySkills[index]);
             }
-          }, "handleSkillClick");
+          };
           svg.querySelectorAll(".skill-radar-label").forEach((text) => {
             text.addEventListener("mouseenter", (e) => {
               const el = e.currentTarget;
@@ -2407,9 +1980,7 @@ var require_render = __commonJS({
           });
         }
       };
-      __name(_SkillRadarChart, "SkillRadarChart");
-      var SkillRadarChart = _SkillRadarChart;
-      var _QuestLogView = class _QuestLogView2 extends obsidianNS.ItemView {
+      var QuestLogView = class QuestLogView extends obsidianNS.ItemView {
         // One view class. Sections below: XP math, sidecar files, sliders, onOpen (draw once), lists, complete/save.
         constructor(leaf, plugin) {
           super(leaf);
@@ -2485,10 +2056,10 @@ var require_render = __commonJS({
         updateHeader() {
           const currentXp = this.plugin.settings.currentXp;
           const difficulty = this.plugin.settings.userDifficulty || 10;
-          const bar = _QuestLogView2.xpProgress(null, currentXp, difficulty);
+          const bar = xp.xpProgress(currentXp, difficulty);
           const level = bar.level;
           if (this._levelBadgeEl) this._levelBadgeEl.setText(`${level}`);
-          if (this._subtitleEl) this._subtitleEl.setText(_QuestLogView2.getLevelTitle(level));
+          if (this._subtitleEl) this._subtitleEl.setText(xp.levelTitle(level));
           if (this._xpTextEl) this._xpTextEl.setText(`${bar.into.toLocaleString()} / ${bar.xpNeeded.toLocaleString()}`);
           if (this._xpBarFill) this._xpBarFill.style.width = `${Number(bar.pct.toFixed(4))}%`;
         }
@@ -2522,7 +2093,7 @@ var require_render = __commonJS({
           });
           let value = initialValue;
           let onDragEnd = onChange;
-          const updateSlider = /* @__PURE__ */ __name((val, notify) => {
+          const updateSlider = (val, notify) => {
             value = Math.max(1, Math.min(5, val));
             const pct = snapPositions[value - 1];
             fill.style.width = (value === 5 ? 100 : pct) + "%";
@@ -2540,21 +2111,21 @@ var require_render = __commonJS({
               }
             });
             if (notify && onDragEnd) onDragEnd();
-          }, "updateSlider");
+          };
           updateSlider(initialValue, false);
-          const getValueFromEvent = /* @__PURE__ */ __name((e) => {
+          const getValueFromEvent = (e) => {
             const rect = track.getBoundingClientRect();
             const x = (e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0)) - rect.left;
             const pct = Math.max(0, Math.min(1, x / rect.width));
             return Math.round(pct * 4) + 1;
-          }, "getValueFromEvent");
+          };
           let dragging = false;
           let bound = false;
-          const onMouseMove = /* @__PURE__ */ __name((e) => {
+          const onMouseMove = (e) => {
             if (!dragging) return;
             updateSlider(getValueFromEvent(e), false);
-          }, "onMouseMove");
-          const onMouseUp = /* @__PURE__ */ __name(() => {
+          };
+          const onMouseUp = () => {
             if (dragging) {
               dragging = false;
               if (onDragEnd) onDragEnd();
@@ -2564,14 +2135,14 @@ var require_render = __commonJS({
               document.removeEventListener("mouseup", onMouseUp);
               bound = false;
             }
-          }, "onMouseUp");
-          const onTouchMove = /* @__PURE__ */ __name((e) => {
+          };
+          const onTouchMove = (e) => {
             if (!dragging) return;
             e.preventDefault();
             updateSlider(getValueFromEvent(e), false);
-          }, "onTouchMove");
+          };
           let touchBound = false;
-          const onTouchEnd = /* @__PURE__ */ __name(() => {
+          const onTouchEnd = () => {
             if (dragging) {
               dragging = false;
               if (onDragEnd) onDragEnd();
@@ -2581,8 +2152,8 @@ var require_render = __commonJS({
               document.removeEventListener("touchend", onTouchEnd);
               touchBound = false;
             }
-          }, "onTouchEnd");
-          const cleanup = /* @__PURE__ */ __name(() => {
+          };
+          const cleanup = () => {
             document.removeEventListener("mousemove", onMouseMove);
             document.removeEventListener("mouseup", onMouseUp);
             document.removeEventListener("touchmove", onTouchMove);
@@ -2590,7 +2161,7 @@ var require_render = __commonJS({
             bound = false;
             touchBound = false;
             dragging = false;
-          }, "cleanup");
+          };
           track.addEventListener("mousedown", (e) => {
             e.preventDefault();
             dragging = true;
@@ -2633,14 +2204,14 @@ var require_render = __commonJS({
           setIcon(plusIcon, "plus");
           skillsSection.createEl("div", { cls: "quest-detail-reward-divider detail-skills-divider" });
           const selectedSkillsDisplay = skillsSection.createEl("div", { cls: "detail-selected-skills" });
-          const refresh = /* @__PURE__ */ __name(() => {
+          const refresh = () => {
             selectedSkillsDisplay.empty();
             const skills3 = this.plugin.settings.skills || [];
             const difficulty = this.plugin.settings.skillDifficulty || 10;
             selectedSkillIds.forEach((skillId) => {
               const skill = skills3.find((s) => s.id === skillId);
               if (!skill) return;
-              const xpInfo = _QuestLogView2.getSkillXpProgress(skill, difficulty);
+              const xpInfo = xp.skillXpProgress(skill, difficulty);
               const row = selectedSkillsDisplay.createEl("div", {
                 cls: "skills-selector-row skill-selector-row detail-skill-attached-row detail-linked-attached-row"
               });
@@ -2678,7 +2249,7 @@ var require_render = __commonJS({
             } else {
               this.bindSkillGridWrapSpans(selectedSkillsDisplay, 3);
             }
-          }, "refreshSkillPicker");
+          };
           refresh();
           plusBtn.addEventListener("click", (e) => {
             e.preventDefault();
@@ -2717,7 +2288,7 @@ var require_render = __commonJS({
           const listEl = box.createEl("div", { cls: "skills-selector-list" });
           const draft = new Set(selectedSkillIds);
           const difficulty = this.plugin.settings.skillDifficulty || 10;
-          const renderList = /* @__PURE__ */ __name((query = "") => {
+          const renderList = (query = "") => {
             listEl.empty();
             const skills3 = [...this.plugin.settings.skills || []].sort(
               (a, b) => (a.name || "").localeCompare(b.name || "")
@@ -2733,7 +2304,7 @@ var require_render = __commonJS({
             }
             filtered.forEach((skill) => {
               const id = skill.id;
-              const xpInfo = _QuestLogView2.getSkillXpProgress(skill, difficulty);
+              const xpInfo = xp.skillXpProgress(skill, difficulty);
               const row = listEl.createEl("label", { cls: "skills-selector-row skill-selector-row" });
               const checkbox = row.createEl("input", {
                 type: "checkbox",
@@ -2759,7 +2330,7 @@ var require_render = __commonJS({
               xpFill.style.width = `${xpInfo.pct}%`;
             });
             this.bindSkillGridWrapSpans(listEl);
-          }, "renderSkillsSelectorList");
+          };
           renderList();
           searchInput.addEventListener("input", () => {
             renderList(searchInput.value);
@@ -2770,16 +2341,11 @@ var require_render = __commonJS({
             attr: { type: "button" }
           });
           selectBtn.createEl("span", { text: "Select" });
-          const close = /* @__PURE__ */ __name(() => {
+          const close = () => {
             overlay.remove();
-          }, "closeSkillsSelector");
+          };
           closeBtn.addEventListener("click", close);
-          overlay.addEventListener("mousedown", (e) => {
-            overlay._mouseDownOnOverlay = e.target === overlay;
-          });
-          overlay.addEventListener("click", (e) => {
-            if (e.target === overlay && overlay._mouseDownOnOverlay) close();
-          });
+          this.closeOnBackdrop(overlay, close);
           selectBtn.addEventListener("click", () => {
             selectedSkillIds.length = 0;
             for (const id of draft) selectedSkillIds.push(id);
@@ -2788,8 +2354,9 @@ var require_render = __commonJS({
           });
           searchInput.focus();
         }
-        coinRewardForXp(xp) {
-          return Math.max(1, Math.min(50, Math.round(Number(xp) / 1e4 || 0)));
+        /** Coins a completion pays: 1 per 10k XP, one to fifty. Same rule as profile.awardXp. */
+        coinFor(xp2) {
+          return Math.max(1, Math.min(50, Math.round((Number(xp2) || 0) / 1e4)));
         }
         idsLinkedToSkill(skillId, kind) {
           const list = kind === "habit" ? this.plugin.settings.habits || [] : this.plugin.settings.quests || [];
@@ -2800,7 +2367,7 @@ var require_render = __commonJS({
           const sid = String(skillId);
           const qSet = new Set((questIds || []).map(String));
           const hSet = new Set((habitIds || []).map(String));
-          const patchList = /* @__PURE__ */ __name((list, selected) => {
+          const patchList = (list, selected) => {
             for (const item of list || []) {
               if (!item || item.id == null) continue;
               const ids = new Set((item.skillIds || []).map(String));
@@ -2808,7 +2375,7 @@ var require_render = __commonJS({
               else ids.delete(sid);
               item.skillIds = [...ids];
             }
-          }, "patchSkillLinkList");
+          };
           patchList(this.plugin.settings.quests, qSet);
           patchList(this.plugin.settings.habits, hSet);
         }
@@ -2834,7 +2401,7 @@ var require_render = __commonJS({
           const selectedDisplay = section.createEl("div", {
             cls: `detail-selected-skills detail-selected-linked detail-selected-${typeCls}s`
           });
-          const refresh = /* @__PURE__ */ __name(() => {
+          const refresh = () => {
             selectedDisplay.empty();
             const list = kind === "habit" ? this.plugin.settings.habits || [] : this.plugin.settings.quests || [];
             const rewardsOn = Boolean(this.plugin.settings.rewardsMode);
@@ -2851,9 +2418,9 @@ var require_render = __commonJS({
                 cls: "skills-selector-row-label linked-selector-row-title detail-skill-attached-title"
               });
               const meta = body.createEl("span", { cls: "linked-selector-row-meta detail-linked-attached-meta" });
-              const xp = Number(item.xp) || 0;
+              const xp2 = Number(item.xp) || 0;
               meta.createEl("span", {
-                text: `${xp.toLocaleString()} XP`,
+                text: `${xp2.toLocaleString()} XP`,
                 cls: "linked-selector-row-xp"
               });
               if (rewardsOn && kind === "quest") {
@@ -2861,7 +2428,7 @@ var require_render = __commonJS({
                 const coinIcon = coinWrap.createEl("span", { cls: "linked-selector-row-coin-icon" });
                 setIcon(coinIcon, "coins");
                 coinWrap.createEl("span", {
-                  text: `+${this.coinRewardForXp(xp)}`,
+                  text: `+${this.coinFor(xp2)}`,
                   cls: "linked-selector-row-coin-text"
                 });
               }
@@ -2888,7 +2455,7 @@ var require_render = __commonJS({
             } else {
               this.bindSkillGridWrapSpans(selectedDisplay, 3);
             }
-          }, kind === "habit" ? "refreshHabitLinkedPicker" : "refreshQuestLinkedPicker");
+          };
           refresh();
           plusBtn.addEventListener("click", (e) => {
             e.preventDefault();
@@ -2933,7 +2500,7 @@ var require_render = __commonJS({
           const listEl = box.createEl("div", { cls: "skills-selector-list linked-selector-list" });
           const draft = new Set([...selectedIds].map(String));
           const rewardsOn = Boolean(this.plugin.settings.rewardsMode);
-          const renderList = /* @__PURE__ */ __name((query = "") => {
+          const renderList = (query = "") => {
             listEl.empty();
             const items = [...isHabit ? this.plugin.settings.habits || [] : this.plugin.settings.quests || []].sort(
               (a, b) => (a.title || "").localeCompare(b.title || "")
@@ -2967,9 +2534,9 @@ var require_render = __commonJS({
                 cls: "skills-selector-row-label linked-selector-row-title"
               });
               const meta = body.createEl("span", { cls: "linked-selector-row-meta" });
-              const xp = Number(item.xp) || 0;
+              const xp2 = Number(item.xp) || 0;
               meta.createEl("span", {
-                text: `${xp.toLocaleString()} XP`,
+                text: `${xp2.toLocaleString()} XP`,
                 cls: "linked-selector-row-xp"
               });
               if (rewardsOn && !isHabit) {
@@ -2977,12 +2544,12 @@ var require_render = __commonJS({
                 const coinIcon = coinWrap.createEl("span", { cls: "linked-selector-row-coin-icon" });
                 setIcon(coinIcon, "coins");
                 coinWrap.createEl("span", {
-                  text: `+${this.coinRewardForXp(xp)}`,
+                  text: `+${this.coinFor(xp2)}`,
                   cls: "linked-selector-row-coin-text"
                 });
               }
             });
-          }, isHabit ? "renderHabitsSelectorList" : "renderQuestsSelectorList");
+          };
           renderList();
           searchInput.addEventListener("input", () => {
             renderList(searchInput.value);
@@ -2993,16 +2560,11 @@ var require_render = __commonJS({
             attr: { type: "button" }
           });
           selectBtn.createEl("span", { text: "Select" });
-          const close = /* @__PURE__ */ __name(() => {
+          const close = () => {
             overlay.remove();
-          }, isHabit ? "closeHabitsSelector" : "closeQuestsSelector");
+          };
           closeBtn.addEventListener("click", close);
-          overlay.addEventListener("mousedown", (e) => {
-            overlay._mouseDownOnOverlay = e.target === overlay;
-          });
-          overlay.addEventListener("click", (e) => {
-            if (e.target === overlay && overlay._mouseDownOnOverlay) close();
-          });
+          this.closeOnBackdrop(overlay, close);
           selectBtn.addEventListener("click", () => {
             selectedIds.length = 0;
             for (const id of draft) selectedIds.push(id);
@@ -3034,6 +2596,15 @@ var require_render = __commonJS({
             }
           }
           this._sliders = [];
+        }
+        /** A click on the dimmed backdrop closes; a drag that ends outside does not. */
+        closeOnBackdrop(el, close) {
+          el.addEventListener("mousedown", (e) => {
+            el._mouseDownOnOverlay = e.target === el;
+          });
+          el.addEventListener("click", (e) => {
+            if (e.target === el && el._mouseDownOnOverlay) close();
+          });
         }
         overlayHost() {
           return this.containerEl && this.containerEl.children && this.containerEl.children[1] || null;
@@ -3081,26 +2652,26 @@ var require_render = __commonJS({
           setIcon(settingsBtn, "settings");
           const menuOverlay = container.createEl("div", { cls: "quest-menu-overlay ql-overlay" });
           const menuPanel = menuOverlay.createEl("div", { cls: "quest-menu-panel" });
-          const buildMenu = /* @__PURE__ */ __name(() => {
+          const buildMenu = () => {
             menuPanel.empty();
             const items = currentView === "completed" ? [
-              { icon: "scroll-text", label: "Quests", action: /* @__PURE__ */ __name(() => switchView("active", "QUESTS"), "action") },
-              { icon: "list-todo", label: "Habits", action: /* @__PURE__ */ __name(() => switchView("active", "HABITS"), "action") },
-              { icon: "book-open", label: "Skills", action: /* @__PURE__ */ __name(() => switchView("active", "SKILLS"), "action") }
+              { icon: "scroll-text", label: "Quests", action: () => switchView("active", "QUESTS") },
+              { icon: "list-todo", label: "Habits", action: () => switchView("active", "HABITS") },
+              { icon: "book-open", label: "Skills", action: () => switchView("active", "SKILLS") }
             ] : [
-              { icon: "check", label: "Completed", action: /* @__PURE__ */ __name(() => switchView("completed"), "action") }
+              { icon: "check", label: "Completed", action: () => switchView("completed") }
             ];
             if (this.plugin.settings.rewardsMode && shopOverlay) {
               items.push(
-                { icon: "shopping-cart", label: "Rewards Shop", action: /* @__PURE__ */ __name(() => {
+                { icon: "shopping-cart", label: "Rewards Shop", action: () => {
                   this.openOverlay("shop");
                   menuOverlay.removeClass("open");
-                }, "action") }
+                } }
               );
             }
             items.push(
-              { icon: "radar", label: "Skill Graph", action: /* @__PURE__ */ __name(() => this.openOverlay("skill-graph"), "action") },
-              { icon: "user", label: "User Profile", action: /* @__PURE__ */ __name(() => {
+              { icon: "radar", label: "Skill Graph", action: () => this.openOverlay("skill-graph") },
+              { icon: "user", label: "User Profile", action: () => {
                 const folder = this.plugin.settings.userProfileFolder || "Quest Log";
                 const fileName = this.plugin.settings.userProfileFileName || "User Profile";
                 const fullPath = `${folder}/${fileName}.md`;
@@ -3110,11 +2681,11 @@ var require_render = __commonJS({
                 } else {
                   new obsidianNS.Notice("User Profile not found.");
                 }
-              }, "action") },
-              { icon: "settings", label: "Settings", action: /* @__PURE__ */ __name(() => {
+              } },
+              { icon: "settings", label: "Settings", action: () => {
                 this.app.setting.open();
                 this.app.setting.openTabById("quest-log");
-              }, "action") }
+              } }
             );
             items.forEach((item) => {
               const row = menuPanel.createEl("div", { cls: "quest-menu-item" });
@@ -3127,17 +2698,12 @@ var require_render = __commonJS({
                 item.action();
               });
             });
-          }, "buildMenu");
+          };
           hamburgerBtn.addEventListener("click", () => {
             buildMenu();
             menuOverlay.addClass("open");
           });
-          menuOverlay.addEventListener("mousedown", (e) => {
-            menuOverlay._mouseDownOnOverlay = e.target === menuOverlay;
-          });
-          menuOverlay.addEventListener("click", (e) => {
-            if (e.target === menuOverlay && menuOverlay._mouseDownOnOverlay) menuOverlay.removeClass("open");
-          });
+          this.closeOnBackdrop(menuOverlay, () => menuOverlay.removeClass("open"));
           settingsBtn.addEventListener("click", () => {
             this.app.setting.open();
             this.app.setting.openTabById("quest-log");
@@ -3145,7 +2711,7 @@ var require_render = __commonJS({
           const header = container.createEl("div", { cls: "quest-header" });
           const currentXp = this.plugin.settings.currentXp;
           const difficulty = this.plugin.settings.userDifficulty || 10;
-          const bar = _QuestLogView2.xpProgress(null, currentXp, difficulty);
+          const bar = xp.xpProgress(currentXp, difficulty);
           const calculatedLvl = bar.level;
           const progressXp = bar.into;
           const totalXpInLvl = bar.xpNeeded;
@@ -3187,7 +2753,7 @@ var require_render = __commonJS({
             this.plugin.saveSettings();
           });
           const subtitleEl = heroInfo.createEl("div", { cls: "sub-text" });
-          subtitleEl.setText(_QuestLogView2.getLevelTitle(calculatedLvl));
+          subtitleEl.setText(xp.levelTitle(calculatedLvl));
           this._subtitleEl = subtitleEl;
           const xpInfo = header.createEl("div", { cls: "xp-info" });
           xpInfo.createEl("div", { text: "Xp Progress", cls: "sub-text" });
@@ -3209,14 +2775,7 @@ var require_render = __commonJS({
           const createOverlay = container.createEl("div", {
             cls: "quest-creation-overlay ql-overlay"
           });
-          createOverlay.addEventListener("mousedown", (e) => {
-            createOverlay._mouseDownOnOverlay = e.target === createOverlay;
-          });
-          createOverlay.addEventListener("click", (e) => {
-            if (e.target === createOverlay && createOverlay._mouseDownOnOverlay) {
-              createOverlay.removeClass("open");
-            }
-          });
+          this.closeOnBackdrop(createOverlay, () => createOverlay.removeClass("open"));
           const createBox = createOverlay.createEl("div", { cls: "quest-modal ql-modal" });
           this._createOverlay = createOverlay;
           this._createBox = createBox;
@@ -3238,14 +2797,7 @@ var require_render = __commonJS({
             rewardOverlay = container.createEl("div", {
               cls: "quest-creation-overlay ql-overlay"
             });
-            rewardOverlay.addEventListener("mousedown", (e) => {
-              rewardOverlay._mouseDownOnOverlay = e.target === rewardOverlay;
-            });
-            rewardOverlay.addEventListener("click", (e) => {
-              if (e.target === rewardOverlay && rewardOverlay._mouseDownOnOverlay) {
-                rewardOverlay.removeClass("open");
-              }
-            });
+            this.closeOnBackdrop(rewardOverlay, () => rewardOverlay.removeClass("open"));
             const rewardModalBox = rewardOverlay.createEl("div", { cls: "quest-modal reward-context ql-modal" });
             const rewardModalHeader = rewardModalBox.createEl("div", { cls: "quest-modal-header" });
             const rewardHeaderIcon = rewardModalHeader.createEl("span", { cls: "quest-modal-header-icon" });
@@ -3318,7 +2870,7 @@ var require_render = __commonJS({
           }
           const tabsContainer = container.createEl("div", { cls: "quest-log-tabs" });
           const allTabs = [];
-          const createTab = /* @__PURE__ */ __name((icon, text, colorClass) => {
+          const createTab = (icon, text, colorClass) => {
             const btn = tabsContainer.createEl("button");
             const tabIcon = btn.createEl("span", { cls: "tab-icon" });
             setIcon(tabIcon, icon);
@@ -3347,7 +2899,7 @@ var require_render = __commonJS({
               if (shopOverlay) shopOverlay.style.display = "none";
             });
             return btn;
-          }, "createTab");
+          };
           const questTab = createTab("scroll-text", "QUESTS", "tab-quests");
           const habitsTab = createTab("list-todo", "HABITS", "tab-habits");
           const skillsTab = createTab("book-open", "SKILLS", "tab-skills");
@@ -3380,7 +2932,7 @@ var require_render = __commonJS({
             const shopUserInfo = shopHeader.createEl("div", { cls: "shop-user-info" });
             const heroName = this.plugin.settings.heroName || "Hero";
             const level = this.plugin.getLevel();
-            const title = _QuestLogView2.getLevelTitle(level);
+            const title = xp.levelTitle(level);
             shopUserInfo.createEl("span", { text: heroName, cls: "shop-user-name" });
             const levelBadge2 = shopUserInfo.createEl("span", { cls: "shop-level-badge" });
             levelBadge2.setText(`Lv.${level}`);
@@ -3421,7 +2973,7 @@ var require_render = __commonJS({
             cls: "completed-list-container"
           });
           completedOverlay.style.display = "none";
-          const switchView = /* @__PURE__ */ __name((view, targetTab) => {
+          const switchView = (view, targetTab) => {
             currentView = view;
             this._currentView = currentView;
             if (view === "completed") {
@@ -3447,7 +2999,7 @@ var require_render = __commonJS({
               skillsContent.style.display = activeTab === "SKILLS" ? "flex" : "none";
               if (shopOverlay) shopOverlay.style.display = "none";
             }
-          }, "switchView");
+          };
           backBtn.addEventListener("click", () => switchView("active"));
           if (currentView === "completed") {
             switchView("completed");
@@ -3511,13 +3063,13 @@ var require_render = __commonJS({
           if (this._overlayShell) this._overlayShell.destroy();
           const overlayShell = createOverlayShell(container, {
             // Esc closes the shell only when nothing sits above it (purchase popup, menu, detail/creation/reward modals)
-            canEscClose: /* @__PURE__ */ __name(() => !container.querySelector(".shop-purchase-overlay, .ql-overlay.open"), "canEscClose"),
-            onClose: /* @__PURE__ */ __name(() => {
+            canEscClose: () => !container.querySelector(".shop-purchase-overlay, .ql-overlay.open"),
+            onClose: () => {
               if (this._preShellScroll != null) {
                 container.scrollTop = this._preShellScroll;
                 this._preShellScroll = null;
               }
-            }, "onShellClose")
+            }
           });
           this._overlayShell = overlayShell;
           if (shopOverlay) {
@@ -3525,49 +3077,35 @@ var require_render = __commonJS({
               label: "Rewards Shop",
               el: shopOverlay,
               // same three steps the menu's "Rewards Shop" action ran before 0.6.51
-              show: /* @__PURE__ */ __name(() => {
+              show: () => {
                 shopOverlay.style.display = "flex";
                 this.renderShopList(this._shopListEl);
                 if (this._shopCoinText) this._shopCoinText.setText(`${this.plugin.settings.coins}`);
-              }, "showShopState"),
-              hide: /* @__PURE__ */ __name(() => {
+              },
+              hide: () => {
                 shopOverlay.style.display = "none";
-              }, "hideShopState")
+              }
             });
           }
           overlayShell.registerState("skill-graph", {
             label: "Skill Graph",
             el: skillGraphOverlay,
-            show: /* @__PURE__ */ __name(() => this.showSkillGraphModal(), "showSkillGraphState"),
-            hide: /* @__PURE__ */ __name(() => {
+            show: () => this.showSkillGraphModal(),
+            hide: () => {
               skillGraphOverlay.style.display = "none";
-            }, "hideSkillGraphState")
+            }
           });
           const detailOverlay = container.createEl("div", {
             cls: "quest-detail-overlay ql-overlay"
           });
-          detailOverlay.addEventListener("mousedown", (e) => {
-            detailOverlay._mouseDownOnOverlay = e.target === detailOverlay;
-          });
-          detailOverlay.addEventListener("click", (e) => {
-            if (e.target === detailOverlay && detailOverlay._mouseDownOnOverlay) {
-              detailOverlay.removeClass("open");
-            }
-          });
+          this.closeOnBackdrop(detailOverlay, () => detailOverlay.removeClass("open"));
           const detailBox = detailOverlay.createEl("div", {
             cls: "quest-detail-box ql-modal"
           });
           const skillOverlay = container.createEl("div", {
             cls: "quest-creation-overlay ql-overlay"
           });
-          skillOverlay.addEventListener("mousedown", (e) => {
-            skillOverlay._mouseDownOnOverlay = e.target === skillOverlay;
-          });
-          skillOverlay.addEventListener("click", (e) => {
-            if (e.target === skillOverlay && skillOverlay._mouseDownOnOverlay) {
-              skillOverlay.removeClass("open");
-            }
-          });
+          this.closeOnBackdrop(skillOverlay, () => skillOverlay.removeClass("open"));
           const skillModalBox = skillOverlay.createEl("div", { cls: "quest-modal skill-context ql-modal" });
           const skillModalHeader = skillModalBox.createEl("div", { cls: "quest-modal-header" });
           const skillHeaderIcon = skillModalHeader.createEl("span", { cls: "quest-modal-header-icon" });
@@ -3583,10 +3121,10 @@ var require_render = __commonJS({
             attr: { placeholder: "Skill Name...", rows: "1" },
             cls: "quest-modal-title"
           });
-          const autosizeSkillTitle = /* @__PURE__ */ __name((el) => {
+          const autosizeSkillTitle = (el) => {
             el.style.height = "auto";
             el.style.height = el.scrollHeight + "px";
-          }, "autosizeSkillTitle");
+          };
           autosizeSkillTitle(skillNameInput);
           skillNameInput.addEventListener("input", () => autosizeSkillTitle(skillNameInput));
           const skillDescInput = skillModalBox.createEl("textarea", {
@@ -3618,7 +3156,7 @@ var require_render = __commonJS({
           });
           setIcon(skillCreateBtnIcon, "plus");
           skillCreateBtn.createEl("span", { text: "Create Skill" });
-          const closeSkillOverlay = /* @__PURE__ */ __name(() => {
+          const closeSkillOverlay = () => {
             skillOverlay.removeClass("open");
             skillNameInput.value = "";
             skillDescInput.value = "";
@@ -3626,7 +3164,7 @@ var require_render = __commonJS({
             selectedHabitIds.length = 0;
             if (typeof selectedQuestIds.refresh === "function") selectedQuestIds.refresh();
             if (typeof selectedHabitIds.refresh === "function") selectedHabitIds.refresh();
-          }, "closeSkillOverlay");
+          };
           skillCloseBtn.addEventListener("click", closeSkillOverlay);
           skillCreateBtn.addEventListener("click", async () => {
             if (skillNameInput.value.trim() !== "") {
@@ -3689,12 +3227,7 @@ var require_render = __commonJS({
             cls: "quest-modal-cancel-btn"
           });
           cancelBtn.addEventListener("click", () => confirmOverlay.remove());
-          confirmOverlay.addEventListener("mousedown", (e) => {
-            confirmOverlay._mouseDownOnOverlay = e.target === confirmOverlay;
-          });
-          confirmOverlay.addEventListener("click", (e) => {
-            if (e.target === confirmOverlay && confirmOverlay._mouseDownOnOverlay) confirmOverlay.remove();
-          });
+          this.closeOnBackdrop(confirmOverlay, () => confirmOverlay.remove());
           const confirmBtn = btnRow.createEl("button", {
             text: "Delete",
             cls: "delete-confirm-btn"
@@ -3726,18 +3259,18 @@ var require_render = __commonJS({
               cls: "quest-block-title"
             });
             const meta = band.createEl("div", { cls: "quest-block-meta" });
-            const xp = Number(quest.xp) || 0;
+            const xp2 = Number(quest.xp) || 0;
             if (rewardsOn) {
               const coinWrap = meta.createEl("span", { cls: "quest-block-coins" });
               const coinIcon = coinWrap.createEl("span", { cls: "quest-block-coin-icon" });
               setIcon(coinIcon, "coins");
               coinWrap.createEl("span", {
-                text: `+${this.coinRewardForXp(xp)}`,
+                text: `+${this.coinFor(xp2)}`,
                 cls: "quest-block-coin-text"
               });
             }
             meta.createEl("span", {
-              text: `${xp.toLocaleString()} XP`,
+              text: `${xp2.toLocaleString()} XP`,
               cls: "quest-block-xp"
             });
             const body = block.createEl("div", { cls: "quest-block-body" });
@@ -3805,7 +3338,7 @@ var require_render = __commonJS({
           const rewardBody = xpRow.createEl("div", { cls: "quest-detail-reward-body" });
           const xpPreview = { el: null, coinEl: null };
           const showCoins = Boolean(this.plugin.settings.rewardsMode) && !isHabit;
-          const defaultXp = _QuestLogView2.calcXp(1, 1, 1);
+          const defaultXp = quests2.calcQuestXp(1, 1, 1);
           if (showCoins) {
             rewardBody.addClass("has-extra");
             const coinSlot = rewardBody.createEl("div", { cls: "quest-detail-reward-slot" });
@@ -3814,7 +3347,7 @@ var require_render = __commonJS({
             setIcon(coinIcon, "coins");
             xpPreview.coinEl = coinWrap.createEl("span", {
               cls: "quest-detail-reward-coin-text",
-              text: `+${Math.max(1, Math.min(50, Math.round(defaultXp / 1e4)))}`
+              text: `+${this.coinFor(defaultXp)}`
             });
           }
           const xpSlot = showCoins ? rewardBody.createEl("div", { cls: "quest-detail-reward-slot" }) : rewardBody;
@@ -3823,23 +3356,23 @@ var require_render = __commonJS({
             cls: "quest-xp-preview-value"
           });
           const slidersSection = box.createEl("div", { cls: "quest-sliders-section" });
-          const updateXpPreview = /* @__PURE__ */ __name(() => {
-            const xp = _QuestLogView2.calcXp(
+          const updateXpPreview = () => {
+            const xp2 = quests2.calcQuestXp(
               diffSlider._getValue(),
               urgSlider._getValue(),
               impSlider._getValue()
             );
-            xpPreview.el.setText(`${xp.toLocaleString()} XP`);
+            xpPreview.el.setText(`${xp2.toLocaleString()} XP`);
             if (xpPreview.coinEl) {
               xpPreview.coinEl.setText(
-                `+${Math.max(1, Math.min(50, Math.round(xp / 1e4)))}`
+                `+${this.coinFor(xp2)}`
               );
             }
-          }, "updateXpPreview");
+          };
           const diffSlider = this.createSlider(
             slidersSection,
             "Difficulty",
-            _QuestLogView2.DIFFICULTY_LABELS,
+            xp.DIFFICULTY_LABELS,
             "#3b82f6",
             1,
             updateXpPreview
@@ -3847,7 +3380,7 @@ var require_render = __commonJS({
           const urgSlider = this.createSlider(
             slidersSection,
             "Urgency",
-            _QuestLogView2.URGENCY_LABELS,
+            xp.URGENCY_LABELS,
             "#f59e0b",
             1,
             updateXpPreview
@@ -3855,7 +3388,7 @@ var require_render = __commonJS({
           const impSlider = this.createSlider(
             slidersSection,
             "Impact",
-            _QuestLogView2.IMPACT_LABELS,
+            xp.IMPACT_LABELS,
             "#a855f7",
             1,
             updateXpPreview
@@ -3869,13 +3402,13 @@ var require_render = __commonJS({
           const createBtnIcon = createBtn.createEl("span", { cls: "quest-modal-create-btn-icon" });
           setIcon(createBtnIcon, "plus");
           createBtn.createEl("span", { text: isHabit ? "Create Habit" : "Create Quest" });
-          const closeOverlay = /* @__PURE__ */ __name(() => {
+          const closeOverlay = () => {
             overlay.removeClass("open");
-          }, "closeOverlay");
+          };
           closeBtn.addEventListener("click", closeOverlay);
           createBtn.addEventListener("click", async () => {
             if (titleInput.value.trim() !== "") {
-              const xp = _QuestLogView2.calcXp(
+              const xp2 = quests2.calcQuestXp(
                 diffSlider._getValue(),
                 urgSlider._getValue(),
                 impSlider._getValue()
@@ -3887,7 +3420,7 @@ var require_render = __commonJS({
                 difficulty: diffSlider._getValue(),
                 urgency: urgSlider._getValue(),
                 impact: impSlider._getValue(),
-                xp,
+                xp: xp2,
                 created: (/* @__PURE__ */ new Date()).toISOString(),
                 skillIds: [...selectedSkillIds]
               };
@@ -3895,12 +3428,12 @@ var require_render = __commonJS({
                 this.plugin.settings.habits.push(item);
                 await this.plugin.saveSettings();
                 this.renderHabitList(this._habitListContainer);
-                new obsidianNS.Notice(`Created Habit: ${item.title} (${xp.toLocaleString()} XP)`);
+                new obsidianNS.Notice(`Created Habit: ${item.title} (${xp2.toLocaleString()} XP)`);
               } else {
                 this.plugin.settings.quests.push(item);
                 await this.plugin.saveSettings();
                 this.renderQuestList(this._questListContainer);
-                new obsidianNS.Notice(`Created Quest: ${item.title} (${xp.toLocaleString()} XP)`);
+                new obsidianNS.Notice(`Created Quest: ${item.title} (${xp2.toLocaleString()} XP)`);
               }
               closeOverlay();
             } else {
@@ -3930,7 +3463,7 @@ var require_render = __commonJS({
             text: isHabit ? "Habit Details" : "Quest Details",
             cls: "quest-detail-modal-title"
           });
-          const createdDate = _QuestLogView2.formatDate(item.created);
+          const createdDate = formatDate(item.created);
           headerRow.createEl("span", {
             text: `Created ${createdDate}`,
             cls: "quest-detail-meta-text"
@@ -4019,7 +3552,7 @@ var require_render = __commonJS({
             setIcon(coinIcon, "coins");
             xpPreview.coinEl = coinWrap.createEl("span", {
               cls: "quest-detail-reward-coin-text",
-              text: `+${Math.max(1, Math.min(50, Math.round(item.xp / 1e4)))}`
+              text: `+${this.coinFor(item.xp)}`
             });
           }
           const xpSlot = showCoins ? rewardBody.createEl("div", { cls: "quest-detail-reward-slot" }) : rewardBody;
@@ -4030,23 +3563,23 @@ var require_render = __commonJS({
           const slidersSection = box.createEl("div", {
             cls: "quest-sliders-section"
           });
-          const updateXpPreview = /* @__PURE__ */ __name(() => {
-            const xp = _QuestLogView2.calcXp(
+          const updateXpPreview = () => {
+            const xp2 = quests2.calcQuestXp(
               diffSlider._getValue(),
               urgSlider._getValue(),
               impSlider._getValue()
             );
-            xpPreview.el.setText(`${xp.toLocaleString()} XP`);
+            xpPreview.el.setText(`${xp2.toLocaleString()} XP`);
             if (xpPreview.coinEl) {
               xpPreview.coinEl.setText(
-                `+${Math.max(1, Math.min(50, Math.round(xp / 1e4)))}`
+                `+${this.coinFor(xp2)}`
               );
             }
-          }, "updateXpPreview");
+          };
           const diffSlider = this.createSlider(
             slidersSection,
             "Difficulty",
-            _QuestLogView2.DIFFICULTY_LABELS,
+            xp.DIFFICULTY_LABELS,
             "#3b82f6",
             item.difficulty || 3,
             updateXpPreview
@@ -4054,7 +3587,7 @@ var require_render = __commonJS({
           const urgSlider = this.createSlider(
             slidersSection,
             "Urgency",
-            _QuestLogView2.URGENCY_LABELS,
+            xp.URGENCY_LABELS,
             "#f59e0b",
             item.urgency || 3,
             updateXpPreview
@@ -4062,24 +3595,24 @@ var require_render = __commonJS({
           const impSlider = this.createSlider(
             slidersSection,
             "Impact",
-            _QuestLogView2.IMPACT_LABELS,
+            xp.IMPACT_LABELS,
             "#a855f7",
             item.impact || 3,
             updateXpPreview
           );
           const selectedSkillIds = this.attachSkillPicker(box, item.skillIds);
-          const saveItem = /* @__PURE__ */ __name(async () => {
+          const saveItem = async () => {
             item.title = titleInput.value.trim() || item.title;
             item.description = descBox.value.trim();
             item.difficulty = diffSlider._getValue();
             item.urgency = urgSlider._getValue();
             item.impact = impSlider._getValue();
-            item.xp = _QuestLogView2.calcXp(item.difficulty, item.urgency, item.impact);
+            item.xp = quests2.calcQuestXp(item.difficulty, item.urgency, item.impact);
             item.skillIds = [...selectedSkillIds];
             await this.plugin.saveSettings();
             if (isHabit) this.renderHabitList(this._habitListContainer);
             else this.renderQuestList(this._questListContainer);
-          }, "saveItem");
+          };
           closeBtn.addEventListener("click", async () => {
             await saveItem();
             overlay.removeClass("open");
@@ -4139,27 +3672,27 @@ var require_render = __commonJS({
         // ----------------------------------------
         // XP AWARDING (shared by quests + habits)
         // ----------------------------------------
-        async awardXp(xp, skillIds, sourceName, grantCoins = false) {
+        async awardXp(xp2, skillIds, sourceName, grantCoins = false) {
           const levelBefore = this.plugin.getLevel();
-          this.plugin.settings.currentXp += xp;
+          this.plugin.settings.currentXp += xp2;
           if (grantCoins) {
-            const coins = Math.max(1, Math.min(50, Math.round(xp / 1e4)));
+            const coins = this.coinFor(xp2);
             this.plugin.settings.coins += coins;
           }
           if (skillIds && skillIds.length > 0) {
-            await this.applyXpToSkills(xp, skillIds);
+            await this.applyXpToSkills(xp2, skillIds);
           }
           await this.plugin.saveSettings();
           this.updateHeader();
           const levelAfter = this.plugin.getLevel();
           if (levelAfter > levelBefore) {
-            const title = _QuestLogView2.getLevelTitle(levelAfter);
+            const title = xp2.levelTitle(levelAfter);
             const coinsEarned = levelAfter * 10;
             this.plugin.settings.coins += coinsEarned;
             await this.plugin.saveSettings();
             this.showLevelUpPopup(levelAfter, title, coinsEarned);
           } else {
-            new obsidianNS.Notice(`${sourceName} +${xp.toLocaleString()} XP`);
+            new obsidianNS.Notice(`${sourceName} +${xp2.toLocaleString()} XP`);
           }
         }
         // ----------------------------------------
@@ -4206,7 +3739,7 @@ var require_render = __commonJS({
             overlay.addClass("active");
           });
           let dismissed = false;
-          const dismiss = /* @__PURE__ */ __name(() => {
+          const dismiss = () => {
             if (dismissed) return;
             dismissed = true;
             overlay.addClass("fading-out");
@@ -4215,7 +3748,7 @@ var require_render = __commonJS({
               overlay.detach();
               confettiContainer.detach();
             }, 500);
-          }, "dismiss");
+          };
           this.registerDomEvent(overlay, "click", dismiss);
           const autoTimer = win.setTimeout(dismiss, 3500);
           this.registerDomEvent(overlay, "click", () => win.clearTimeout(autoTimer));
@@ -4322,25 +3855,25 @@ var require_render = __commonJS({
         // ----------------------------------------
         // APPLY XP TO SKILLS
         // ----------------------------------------
-        async applyXpToSkills(xp, skillIds) {
+        async applyXpToSkills(xp2, skillIds) {
           if (!skillIds || skillIds.length === 0) return;
           const difficulty = this.plugin.settings.skillDifficulty || 10;
           for (const skillId of skillIds) {
             const skill = this.plugin.settings.skills.find((s) => s.id === skillId);
             if (skill && !skill.legendary) {
-              skill.xp = (skill.xp || 0) + xp;
-              skill.level = _QuestLogView2.getSkillLevel(skill.xp, difficulty);
+              skill.xp = (skill.xp || 0) + xp2;
+              skill.level = skills2.getSkillLevel(skill.xp, difficulty);
             }
           }
         }
-        revokeSkillXp(xp, skillIds) {
+        revokeSkillXp(xp2, skillIds) {
           if (!skillIds || skillIds.length === 0) return;
           const difficulty = this.plugin.settings.skillDifficulty || 10;
           for (const skillId of skillIds) {
             const skill = this.plugin.settings.skills.find((s) => s.id === skillId);
             if (skill && !skill.legendary) {
-              skill.xp = Math.max(0, (skill.xp || 0) - xp);
-              skill.level = _QuestLogView2.getSkillLevel(skill.xp, difficulty);
+              skill.xp = Math.max(0, (skill.xp || 0) - xp2);
+              skill.level = skills2.getSkillLevel(skill.xp, difficulty);
             }
           }
         }
@@ -4411,11 +3944,11 @@ var require_render = __commonJS({
           const qtyPlus = qtyRow.createEl("button", { cls: "shop-purchase-qty-btn", text: "+" });
           let qty = 1;
           const maxQty = reward.stock !== null && reward.stock !== void 0 ? Math.min(reward.stock, Math.floor(this.plugin.settings.coins / reward.price)) : Math.floor(this.plugin.settings.coins / reward.price);
-          const updateQty = /* @__PURE__ */ __name((newQty) => {
+          const updateQty = (newQty) => {
             qty = Math.max(1, Math.min(maxQty || 1, newQty));
             qtyDisplay.setText(`${qty}`);
             totalDisplay.setText(`${qty * reward.price} coins`);
-          }, "updateQty");
+          };
           qtyMinus.addEventListener("click", () => updateQty(qty - 1));
           qtyPlus.addEventListener("click", () => updateQty(qty + 1));
           const totalRow = card.createDiv({ cls: "shop-purchase-total-row" });
@@ -4429,14 +3962,7 @@ var require_render = __commonJS({
             purchaseBtn.setText("Not enough coins");
             purchaseBtn.addClass("shop-purchase-btn-disabled");
           }
-          overlay.addEventListener("mousedown", (e) => {
-            overlay._mouseDownOnOverlay = e.target === overlay;
-          });
-          overlay.addEventListener("click", (e) => {
-            if (e.target === overlay && overlay._mouseDownOnOverlay) {
-              overlay.detach();
-            }
-          });
+          this.closeOnBackdrop(overlay, () => overlay.detach());
           cancelBtn.addEventListener("click", () => {
             overlay.detach();
           });
@@ -4574,7 +4100,7 @@ var require_render = __commonJS({
           skills3.forEach((skill) => {
             const block = grid.createEl("div", { cls: "quest-block skill-block" });
             const difficulty = this.plugin.settings.skillDifficulty || 10;
-            const xpInfo = _QuestLogView2.getSkillXpProgress(skill, difficulty);
+            const xpInfo = xp.skillXpProgress(skill, difficulty);
             const band = block.createEl("div", { cls: "detail-skill-attached-title-row skill-block-band" });
             band.createEl("span", {
               text: skill.name || "Untitled",
@@ -4626,7 +4152,7 @@ var require_render = __commonJS({
             this._graphSig = JSON.stringify([gs.heroName, gs.currentXp, (gs.skills || []).map((s) => [s.id, s.name, s.xp, s.level])]);
           }
           const level = this.plugin.getLevel();
-          const title = _QuestLogView2.getLevelTitle(level);
+          const title = xp.levelTitle(level);
           const heroName = this.plugin.settings.heroName || "Hero";
           const headerSection = content.createEl("div", { cls: "skill-graph-header-section" });
           const headerRow = headerSection.createEl("div", { cls: "skill-graph-header-row" });
@@ -4661,7 +4187,7 @@ var require_render = __commonJS({
           }
           const chartSection = content.createEl("div", { cls: "skill-graph-chart-section" });
           const chartContainer = chartSection.createEl("div", { cls: "skill-graph-chart-container" });
-          const updateChart = /* @__PURE__ */ __name(() => {
+          const updateChart = () => {
             this._graphKeepSel = new Set(selectedSkillIds);
             const selectedSkills = allSkillsSorted.filter(
               (s) => selectedSkillIds.has(s.id || s.name)
@@ -4695,8 +4221,8 @@ var require_render = __commonJS({
               }
             );
             chart.render();
-          }, "updateChart");
-          const renderCheckboxes = /* @__PURE__ */ __name((searchTerm = "") => {
+          };
+          const renderCheckboxes = (searchTerm = "") => {
             pickerDropdown.empty();
             const dropdownHeader = pickerDropdown.createEl("div", { cls: "skill-graph-picker-dropdown-header" });
             const searchWrap = dropdownHeader.createEl("div", { cls: "skill-graph-picker-search-wrap" });
@@ -4770,7 +4296,7 @@ var require_render = __commonJS({
             });
             const countRow = pickerDropdown.createEl("div", { cls: "skill-graph-picker-count" });
             countRow.setText(`${selectedSkillIds.size}/12 skills selected`);
-          }, "renderCheckboxes");
+          };
           let pickerOpen = false;
           pickerBtn.addEventListener("click", () => {
             pickerOpen = !pickerOpen;
@@ -4802,7 +4328,7 @@ var require_render = __commonJS({
          */
         renderSkillLevelBlock(parentEl, skill) {
           const difficulty = this.plugin.settings.skillDifficulty || 10;
-          const xpInfo = _QuestLogView2.getSkillXpProgress(skill || { xp: 0, level: 1 }, difficulty);
+          const xpInfo = xp.skillXpProgress(skill || { xp: 0, level: 1 }, difficulty);
           const levelSection = parentEl.createEl("div", { cls: "skill-level-section" });
           levelSection.createEl("span", { text: "Level", cls: "skill-level-label" });
           levelSection.createEl("div", { cls: "quest-detail-reward-divider skill-level-top-divider" });
@@ -4836,7 +4362,7 @@ var require_render = __commonJS({
             text: "Skill Details",
             cls: "quest-detail-modal-title"
           });
-          const createdDate = _QuestLogView2.formatDate(skill.created);
+          const createdDate = formatDate(skill.created);
           headerRow.createEl("span", {
             text: `Created on ${createdDate}`,
             cls: "quest-detail-meta-text"
@@ -4888,10 +4414,10 @@ var require_render = __commonJS({
             cls: "quest-detail-title-input quest-modal-title",
             attr: { rows: "1" }
           });
-          const autosizeSkillDetailTitle = /* @__PURE__ */ __name((el) => {
+          const autosizeSkillDetailTitle = (el) => {
             el.style.height = "auto";
             el.style.height = el.scrollHeight + "px";
-          }, "autosizeSkillDetailTitle");
+          };
           autosizeSkillDetailTitle(nameInput);
           nameInput.addEventListener("input", () => autosizeSkillDetailTitle(nameInput));
           const descBox = box.createEl("textarea", {
@@ -4914,7 +4440,7 @@ var require_render = __commonJS({
             emptyText: "no habits attached",
             initialIds: this.idsLinkedToSkill(skill.id, "habit")
           });
-          const saveSkill = /* @__PURE__ */ __name(async () => {
+          const saveSkill = async () => {
             const previousName = skill.name;
             skill.name = nameInput.value.trim() || skill.name;
             skill.description = descBox.value.trim();
@@ -4923,7 +4449,7 @@ var require_render = __commonJS({
             this.renderSkillList(this._skillListContainer);
             if (this._questListContainer) this.renderQuestList(this._questListContainer);
             if (this._habitListContainer) this.renderHabitList(this._habitListContainer);
-          }, "saveSkill");
+          };
           closeBtn.addEventListener("click", async () => {
             await saveSkill();
             overlay.removeClass("open");
@@ -4974,7 +4500,7 @@ var require_render = __commonJS({
               cls: `completed-block-type type-${item._type === "habit" ? "habit" : "quest"}`
             });
             meta.createEl("span", {
-              text: _QuestLogView2.formatDate(item.completedAt),
+              text: formatDate(item.completedAt),
               cls: "completed-block-date"
             });
             block.addEventListener("click", () => {
@@ -4989,7 +4515,16 @@ var require_render = __commonJS({
         // ----------------------------------------
         // COMPLETED QUEST DETAIL (READ-ONLY)
         // ----------------------------------------
-        openCompletedDetail(quest) {
+        openCompletedDetail(item) {
+          this.openCompletedItem(item, "quest");
+        }
+        openCompletedHabitDetail(item) {
+          this.openCompletedItem(item, "habit");
+        }
+        /** Read-only view of a finished quest or habit, with Undo. */
+        openCompletedItem(item, kind) {
+          const isHabit = kind === "habit";
+          const settings = this.plugin.settings;
           const overlay = this._detailOverlay;
           const box = this._detailBox;
           this.drainSliders(box);
@@ -4997,129 +4532,55 @@ var require_render = __commonJS({
           box.removeClass("habit-context");
           box.removeClass("skill-context");
           box.removeClass("quest-context");
-          box.addClass("quest-context");
+          box.addClass(isHabit ? "habit-context" : "quest-context");
           overlay.addClass("open");
-          box.createEl("h2", {
-            text: quest.title,
-            cls: "quest-detail-title"
-          });
-          if (quest.description) {
+          box.createEl("h2", { text: item.title, cls: "quest-detail-title" });
+          if (item.description) {
             box.createEl("p", {
-              text: quest.description,
+              text: item.description,
               cls: "quest-detail-desc quest-detail-desc-plain"
             });
           }
-          const stars2 = /* @__PURE__ */ __name((n) => "\u2B50".repeat(n), "stars");
-          const statsTable = box.createEl("table", { cls: "quest-detail-stats-table" });
+          const stars = (n) => "\u2B50".repeat(n);
           const rows = [
-            ["XP Earned", quest.xp.toLocaleString()],
-            ["Difficulty", stars2(quest.difficulty)],
-            ["Urgency", stars2(quest.urgency)],
-            ["Impact", stars2(quest.impact)],
-            ["Created", _QuestLogView2.formatDate(quest.created)],
-            ["Completed", _QuestLogView2.formatDate(quest.completedAt)]
+            ["XP Earned", item.xp.toLocaleString()],
+            ["Difficulty", stars(item.difficulty)],
+            ["Urgency", stars(item.urgency)],
+            ["Impact", stars(item.impact)],
+            isHabit ? ["Type", "Habit (Repeatable)"] : ["Created", formatDate(item.created)],
+            ["Completed", formatDate(item.completedAt)]
           ];
-          this.fillStatsTable(statsTable, rows);
+          this.fillStatsTable(box.createEl("table", { cls: "quest-detail-stats-table" }), rows);
           const btnRow = box.createEl("div", { cls: "quest-detail-buttons" });
           btnRow.style.justifyContent = "center";
-          const closeBtn = btnRow.createEl("button", {
-            text: "Close",
-            cls: "quest-detail-close-btn"
-          });
-          closeBtn.addEventListener("click", () => {
-            overlay.removeClass("open");
-          });
-          const undoBtn = btnRow.createEl("button", {
-            text: "Undo Completion",
-            cls: "quest-undo-btn"
-          });
-          undoBtn.addEventListener("click", async () => {
-            const idx = this.plugin.settings.completedQuests.findIndex((q) => q.id === quest.id);
+          btnRow.createEl("button", { text: "Close", cls: "quest-detail-close-btn" }).addEventListener("click", () => overlay.removeClass("open"));
+          btnRow.createEl("button", { text: "Undo Completion", cls: "quest-undo-btn" }).addEventListener("click", async () => {
+            const list = isHabit ? settings.completedHabits : settings.completedQuests;
+            const idx = isHabit ? list.findIndex((h) => h.id === item.id && h.completedAt === item.completedAt) : list.findIndex((q) => q.id === item.id);
             if (idx === -1) {
-              new obsidianNS.Notice("Quest not found.");
+              new obsidianNS.Notice(isHabit ? "Completed habit not found." : "Quest not found.");
               overlay.removeClass("open");
               return;
             }
-            const [restored] = this.plugin.settings.completedQuests.splice(idx, 1);
-            const { completedAt, ...activeQuest } = restored;
-            this.plugin.settings.quests.push(activeQuest);
-            this.plugin.settings.currentXp = Math.max(0, this.plugin.settings.currentXp - restored.xp);
-            this.plugin.settings.questsCompleted = Math.max(0, this.plugin.settings.questsCompleted - 1);
-            const coins = Math.max(1, Math.min(50, Math.round(restored.xp / 1e4)));
-            this.plugin.settings.coins = Math.max(0, (this.plugin.settings.coins || 0) - coins);
+            const [restored] = list.splice(idx, 1);
+            settings.currentXp = Math.max(0, settings.currentXp - restored.xp);
+            if (!isHabit) {
+              const { completedAt: _done, ...active } = restored;
+              settings.quests.push(active);
+              settings.questsCompleted = Math.max(0, settings.questsCompleted - 1);
+              if (settings.rewardsMode) {
+                settings.coins = Math.max(0, (settings.coins || 0) - this.coinFor(restored.xp));
+              }
+              this.renderQuestList(this._questListContainer);
+            }
             this.revokeSkillXp(restored.xp, restored.skillIds);
             await this.plugin.saveSettings();
             overlay.removeClass("open");
             this.updateHeader();
             this.renderCompletedList(this._completedListContainer);
-            this.renderQuestList(this._questListContainer);
-            new obsidianNS.Notice(`Quest restored: ${restored.title}`);
-          });
-        }
-        // ----------------------------------------
-        // COMPLETED HABIT DETAIL (with Undo)
-        // ----------------------------------------
-        openCompletedHabitDetail(habit) {
-          const overlay = this._detailOverlay;
-          const box = this._detailBox;
-          this.drainSliders(box);
-          box.empty();
-          box.removeClass("habit-context");
-          box.removeClass("skill-context");
-          box.removeClass("quest-context");
-          box.addClass("habit-context");
-          overlay.addClass("open");
-          box.createEl("h2", {
-            text: habit.title,
-            cls: "quest-detail-title"
-          });
-          if (habit.description) {
-            box.createEl("p", {
-              text: habit.description,
-              cls: "quest-detail-desc quest-detail-desc-plain"
-            });
-          }
-          const stars2 = /* @__PURE__ */ __name((n) => "\u2B50".repeat(n), "stars");
-          const statsTable = box.createEl("table", { cls: "quest-detail-stats-table" });
-          const rows = [
-            ["XP Earned", habit.xp.toLocaleString()],
-            ["Difficulty", stars2(habit.difficulty)],
-            ["Urgency", stars2(habit.urgency)],
-            ["Impact", stars2(habit.impact)],
-            ["Type", "Habit (Repeatable)"],
-            ["Completed", _QuestLogView2.formatDate(habit.completedAt)]
-          ];
-          this.fillStatsTable(statsTable, rows);
-          const btnRow = box.createEl("div", { cls: "quest-detail-buttons" });
-          btnRow.style.justifyContent = "center";
-          const closeBtn = btnRow.createEl("button", {
-            text: "Close",
-            cls: "quest-detail-close-btn"
-          });
-          closeBtn.addEventListener("click", () => {
-            overlay.removeClass("open");
-          });
-          const undoBtn = btnRow.createEl("button", {
-            text: "Undo Completion",
-            cls: "quest-undo-btn"
-          });
-          undoBtn.addEventListener("click", async () => {
-            const idx = this.plugin.settings.completedHabits.findIndex(
-              (h) => h.id === habit.id && h.completedAt === habit.completedAt
+            new obsidianNS.Notice(
+              isHabit ? `Habit completion undone: ${restored.title}. -${restored.xp.toLocaleString()} XP` : `Quest restored: ${restored.title}`
             );
-            if (idx === -1) {
-              new obsidianNS.Notice("Completed habit not found.");
-              overlay.removeClass("open");
-              return;
-            }
-            this.plugin.settings.completedHabits.splice(idx, 1);
-            this.plugin.settings.currentXp = Math.max(0, this.plugin.settings.currentXp - habit.xp);
-            this.revokeSkillXp(habit.xp, habit.skillIds);
-            await this.plugin.saveSettings();
-            overlay.removeClass("open");
-            this.updateHeader();
-            this.renderCompletedList(this._completedListContainer);
-            new obsidianNS.Notice(`Habit completion undone: ${habit.title}. -${habit.xp.toLocaleString()} XP`);
           });
         }
         /**
@@ -5161,31 +4622,11 @@ var require_render = __commonJS({
           this._sliders = null;
         }
       };
-      __name(_QuestLogView, "QuestLogView");
-      _QuestLogView.getXpMultiplier = Xp.getXpMultiplier.bind(Xp);
-      _QuestLogView.getXpForLvl = Xp.getXpForLvl.bind(Xp);
-      _QuestLogView.getLevel = Xp.getLevel.bind(Xp);
-      _QuestLogView.xpProgress = Xp.xpProgress.bind(Xp);
-      _QuestLogView.generateXpCurveTable = Xp.generateXpCurveTable.bind(Xp);
-      _QuestLogView.getNextMilestones = Xp.getNextMilestones.bind(Xp);
-      _QuestLogView.getSkillXpForLvl = Xp.getSkillXpForLvl.bind(Xp);
-      _QuestLogView.getSkillLevel = Xp.getSkillLevel.bind(Xp);
-      _QuestLogView.getSkillXpProgress = Xp.getSkillXpProgress.bind(Xp);
-      _QuestLogView.DIFFICULTY_LABELS = Xp.DIFFICULTY_LABELS;
-      _QuestLogView.URGENCY_LABELS = Xp.URGENCY_LABELS;
-      _QuestLogView.IMPACT_LABELS = Xp.IMPACT_LABELS;
-      _QuestLogView.calcXp = Xp.calcXp.bind(Xp);
-      _QuestLogView.getLevelTitle = Xp.getLevelTitle.bind(Xp);
-      _QuestLogView.safeName = safeName;
-      _QuestLogView.formatDate = formatDate;
-      _QuestLogView.formatHabitTimestamp = formatHabitTimestamp;
-      var QuestLogView = _QuestLogView;
-      return { QuestLogView, QUESTLOG_VIEW_TYPE: QUESTLOG_VIEW_TYPE2, Xp, loadSnapshot };
+      return { QuestLogView, QUESTLOG_VIEW_TYPE: QUESTLOG_VIEW_TYPE2 };
     }
     module2.exports = {
       QUESTLOG_VIEW_TYPE: QUESTLOG_VIEW_TYPE2,
       registerQuestLogView: registerQuestLogView2,
-      loadSnapshot,
       createRenderModule
     };
   }
@@ -5202,36 +4643,32 @@ var require_export = __commonJS({
       completed: "completedFolderPath"
     };
     function yamlStr(value) {
-      var s = String(value == null ? "" : value);
+      const s = String(value == null ? "" : value);
       if (s === "") return '""';
       if (/^[A-Za-z0-9 _./-]+$/.test(s) && !/^(true|false|null|yes|no|on|off|\d)/i.test(s)) return s;
       return JSON.stringify(s);
     }
     function frontmatter(fields) {
-      var lines = ["---"];
-      for (var i = 0; i < fields.length; i++) {
-        var key = fields[i][0];
-        var value = fields[i][1];
+      const lines = ["---"];
+      for (const [key, value] of fields) {
         if (value === void 0 || value === null) continue;
         if (Array.isArray(value)) {
           if (value.length === 0) continue;
           lines.push(key + ":");
-          for (var j = 0; j < value.length; j++) lines.push("  - " + yamlStr(value[j]));
-          continue;
-        }
-        if (typeof value === "number" || typeof value === "boolean") {
+          for (const item of value) lines.push("  - " + yamlStr(item));
+        } else if (typeof value === "number" || typeof value === "boolean") {
           lines.push(key + ": " + value);
-          continue;
+        } else {
+          lines.push(key + ": " + yamlStr(value));
         }
-        lines.push(key + ": " + yamlStr(value));
       }
       lines.push("---");
       return lines.join("\n");
     }
     function safeName(title, used) {
-      var base = String(title || "Untitled").replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
-      var name = base;
-      var n = 2;
+      const base = String(title || "Untitled").replace(/[\\/:*?"<>|#^[\]]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
+      let name = base;
+      let n = 2;
       while (used.has(name.toLowerCase())) {
         name = base + " (" + n + ")";
         n += 1;
@@ -5240,57 +4677,36 @@ var require_export = __commonJS({
       return name;
     }
     function statLine(item) {
-      return "| Difficulty | Urgency | Impact | XP |\n| --- | --- | --- | --- |\n| " + item.difficulty + " | " + item.urgency + " | " + item.impact + " | " + (item.xp || 0) + " |";
+      return `| Difficulty | Urgency | Impact | XP |
+| --- | --- | --- | --- |
+| ${item.difficulty} | ${item.urgency} | ${item.impact} | ${item.xp || 0} |`;
     }
-    function questDoc(item, skillNames) {
-      var body = [];
-      body.push("# " + item.title);
-      body.push("");
-      if (item.description) {
-        body.push(item.description);
-        body.push("");
-      }
-      body.push(statLine(item));
-      body.push("");
-      if (skillNames.length) {
-        body.push("Skills: " + skillNames.join(", "));
-        body.push("");
-      }
-      if (item.completedAt) body.push("Completed: " + item.completedAt);
-      return frontmatter([
-        ["id", item.id],
-        ["type", "quest"],
-        ["title", item.title],
-        ["xp", item.xp || 0],
-        ["difficulty", item.difficulty],
-        ["urgency", item.urgency],
-        ["impact", item.impact],
-        ["created", item.created],
-        ["completed", item.completedAt],
-        ["skills", skillNames],
-        ["tags", ["quest-log", item.completedAt ? "quest-completed" : "quest"]]
-      ]) + "\n\n" + body.join("\n") + "\n";
-    }
-    function habitDoc(item, skillNames) {
-      var body = ["# " + item.title, ""];
+    function bodyBlock(item, skillNames, { type, done }) {
+      const body = ["# " + item.title, ""];
       if (item.description) body.push(item.description, "");
       body.push(statLine(item), "");
       if (skillNames.length) body.push("Skills: " + skillNames.join(", "), "");
+      if (done) body.push("Completed: " + item.completedAt);
+      return body;
+    }
+    function itemDoc(item, skillNames, type) {
+      const done = type === "quest" && Boolean(item.completedAt);
       return frontmatter([
         ["id", item.id],
-        ["type", "habit"],
+        ["type", type],
         ["title", item.title],
         ["xp", item.xp || 0],
         ["difficulty", item.difficulty],
         ["urgency", item.urgency],
         ["impact", item.impact],
         ["created", item.created],
+        ["completed", type === "quest" ? item.completedAt : void 0],
         ["skills", skillNames],
-        ["tags", ["quest-log", "habit"]]
-      ]) + "\n\n" + body.join("\n") + "\n";
+        ["tags", ["quest-log", done ? "quest-completed" : type]]
+      ]) + "\n\n" + bodyBlock(item, skillNames, { type, done }).join("\n") + "\n";
     }
     function skillDoc(skill) {
-      var body = ["# " + skill.name, ""];
+      const body = ["# " + skill.name, ""];
       if (skill.description) body.push(skill.description, "");
       body.push("XP: " + (skill.xp || 0));
       return frontmatter([
@@ -5302,7 +4718,7 @@ var require_export = __commonJS({
       ]) + "\n\n" + body.join("\n") + "\n";
     }
     function profileDoc(settings, level) {
-      var lines = [
+      return [
         frontmatter([
           ["type", "quest-log-profile"],
           ["heroName", settings.heroName],
@@ -5315,88 +4731,74 @@ var require_export = __commonJS({
         "",
         "# " + (settings.heroName || "Hero"),
         "",
-        "Level " + level + " - " + (settings.currentXp || 0) + " XP - " + (settings.coins || 0) + " coins",
+        `Level ${level} - ${settings.currentXp || 0} XP - ${settings.coins || 0} coins`,
         "",
         "| Field | Value |",
         "| --- | --- |",
-        "| Quests completed | " + (settings.questsCompleted || 0) + " |",
-        "| Active quests | " + (settings.quests || []).length + " |",
-        "| Habits | " + (settings.habits || []).length + " |",
-        "| Skills | " + (settings.skills || []).length + " |",
+        `| Quests completed | ${settings.questsCompleted || 0} |`,
+        `| Active quests | ${(settings.quests || []).length} |`,
+        `| Habits | ${(settings.habits || []).length} |`,
+        `| Skills | ${(settings.skills || []).length} |`,
         ""
-      ];
-      return lines.join("\n");
+      ].join("\n");
     }
     async function ensureFolder(app, folder) {
-      var path = normalizePath(folder);
+      const path = normalizePath(folder);
       if (!path) return;
       if (app.vault.getAbstractFileByPath && app.vault.getAbstractFileByPath(path)) return;
-      if (typeof app.vault.createFolder === "function") {
-        try {
-          await app.vault.createFolder(path);
-        } catch (e) {
-        }
+      if (typeof app.vault.createFolder !== "function") return;
+      try {
+        await app.vault.createFolder(path);
+      } catch (_e) {
       }
     }
     async function writeNote(app, folder, filename, content) {
-      var path = normalizePath(folder ? folder + "/" + filename + ".md" : filename + ".md");
-      var existing = app.vault.getAbstractFileByPath ? app.vault.getAbstractFileByPath(path) : null;
-      if (existing) {
-        await app.vault.modify(existing, content);
-      } else {
-        await app.vault.create(path, content);
-      }
+      const path = normalizePath(folder ? folder + "/" + filename + ".md" : filename + ".md");
+      const existing = app.vault.getAbstractFileByPath ? app.vault.getAbstractFileByPath(path) : null;
+      if (existing) await app.vault.modify(existing, content);
+      else await app.vault.create(path, content);
       return path;
     }
     async function exportMarkdown2(plugin) {
-      var app = plugin.app;
-      var settings = plugin.settings || {};
-      var skillName = {};
-      var skills2 = settings.skills || [];
-      for (var i = 0; i < skills2.length; i++) skillName[String(skills2[i].id)] = skills2[i].name;
-      function namesFor(item) {
-        var ids = Array.isArray(item.skillIds) ? item.skillIds : [];
-        var out = [];
-        for (var k = 0; k < ids.length; k++) out.push(skillName[String(ids[k])] || String(ids[k]));
-        return out;
-      }
-      var folders = {
+      const app = plugin.app;
+      const settings = plugin.settings || {};
+      const skills2 = settings.skills || [];
+      const skillName = new Map(skills2.map((s) => [String(s.id), s.name]));
+      const namesFor = (item) => (Array.isArray(item.skillIds) ? item.skillIds : []).map(
+        (id) => skillName.get(String(id)) || String(id)
+      );
+      const folders = {
         quests: settings[FOLDER_KEYS.quests],
         habits: settings[FOLDER_KEYS.habits],
         skills: settings[FOLDER_KEYS.skills],
         completed: settings[FOLDER_KEYS.completed],
         profile: settings.userProfileFolder
       };
-      for (var key in folders) await ensureFolder(app, folders[key]);
-      var written = [];
-      var usedQuests = /* @__PURE__ */ new Set();
-      var quests2 = settings.quests || [];
-      for (var q = 0; q < quests2.length; q++) {
-        var quest = quests2[q];
-        written.push(await writeNote(app, folders.quests, safeName(quest.title, usedQuests), questDoc(quest, namesFor(quest))));
+      for (const key of Object.keys(folders)) await ensureFolder(app, folders[key]);
+      const written = [];
+      const writeAll = async (items, folder, type, field) => {
+        const used = /* @__PURE__ */ new Set();
+        for (const item of items) {
+          const stem = safeName(item[field], used);
+          written.push(await writeNote(app, folder, stem, itemDoc(item, namesFor(item), type)));
+        }
+      };
+      await writeAll(settings.quests || [], folders.quests, "quest", "title");
+      await writeAll(settings.habits || [], folders.habits, "habit", "title");
+      await writeAll(settings.completedQuests || [], folders.completed, "quest", "title");
+      {
+        const used = /* @__PURE__ */ new Set();
+        for (const skill of skills2) {
+          const stem = safeName(skill.name, used);
+          written.push(await writeNote(app, folders.skills, stem, skillDoc(skill)));
+        }
       }
-      var usedHabits = /* @__PURE__ */ new Set();
-      var habits2 = settings.habits || [];
-      for (var h = 0; h < habits2.length; h++) {
-        var habit = habits2[h];
-        written.push(await writeNote(app, folders.habits, safeName(habit.title, usedHabits), habitDoc(habit, namesFor(habit))));
-      }
-      var usedSkills = /* @__PURE__ */ new Set();
-      for (var s = 0; s < skills2.length; s++) {
-        written.push(await writeNote(app, folders.skills, safeName(skills2[s].name, usedSkills), skillDoc(skills2[s])));
-      }
-      var usedCompleted = /* @__PURE__ */ new Set();
-      var completed = settings.completedQuests || [];
-      for (var c = 0; c < completed.length; c++) {
-        var done = completed[c];
-        written.push(await writeNote(app, folders.completed, safeName(done.title, usedCompleted), questDoc(done, namesFor(done))));
-      }
-      var level = typeof plugin.getLevel === "function" ? plugin.getLevel() : 1;
-      var profileName = settings.userProfileFileName || "User Profile";
+      const level = typeof plugin.getLevel === "function" ? plugin.getLevel() : 1;
+      const profileName = settings.userProfileFileName || "User Profile";
       written.push(await writeNote(app, folders.profile, profileName, profileDoc(settings, level)));
       return { files: written.length, paths: written };
     }
-    module2.exports = { exportMarkdown: exportMarkdown2, safeName, frontmatter, questDoc, habitDoc, skillDoc };
+    module2.exports = { exportMarkdown: exportMarkdown2, safeName, frontmatter, itemDoc, questDoc: (i, s) => itemDoc(i, s, "quest"), skillDoc };
   }
 });
 

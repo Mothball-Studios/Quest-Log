@@ -1,19 +1,25 @@
 /**
- * Quest Log — profile / hero XP (W5).
- * Owns profile slice of data.json via storage. User-level XP curve + coins/rewards.
- * Does not write quests/habits/skills domains.
+ * Quest Log — the hero: XP curve, level, coins, rewards.
+ * Owns the `profile` slice of data.json via storage. Does not write quests/habits/skills.
  */
 
 const { loadDomain, saveDomain } = require("./storage");
-const { getXpMultiplier } = require("./skills");
+const { getXpMultiplier, makeCurve } = require("./curve");
 
 const DOMAIN = "profile";
 
-const XP_BASE = 1000;
-const XP_GROWTH = 16000;
-const XP_EXPANSION_RATE = 1.2;
-const XP_PHASE_THRESHOLD = 15;
-const XP_TRI_MAX = 120000;
+/** Hero track: cheap to level 15, then 1.2x a level up to five figures. */
+const curve = makeCurve({
+  name: "hero",
+  triBase: 1000,
+  expansionBase: 120000,
+  growth: 16000,
+  rate: 1.2,
+  threshold: 15,
+});
+
+const getXpForLvl = curve.xpForLvl;
+const getLevel = curve.levelFor;
 
 const DEFAULT_PROFILE = Object.freeze({
   heroName: "Hero",
@@ -22,37 +28,6 @@ const DEFAULT_PROFILE = Object.freeze({
   coins: 0,
   rewards: [],
 });
-
-function getXpForLvl(lvl, difficulty = 10) {
-  if (lvl <= 0) return 0;
-  const mult = getXpMultiplier(difficulty);
-  if (lvl <= XP_PHASE_THRESHOLD) {
-    return Math.floor((lvl * (lvl + 1) / 2) * XP_BASE * mult);
-  }
-  const base = XP_TRI_MAX * mult;
-  const ratio = Math.pow(XP_EXPANSION_RATE, lvl - XP_PHASE_THRESHOLD);
-  return Math.floor(base + (XP_GROWTH * mult * (ratio - 1)) / (XP_EXPANSION_RATE - 1));
-}
-
-function getLevel(currentXp, difficulty = 10) {
-  const xp = currentXp || 0;
-  let lo = 0;
-  let hi = 1;
-  while (getXpForLvl(hi, difficulty) <= xp) {
-    lo = hi;
-    hi = hi * 2;
-    if (hi > 10000) break;
-  }
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (getXpForLvl(mid, difficulty) <= xp) lo = mid;
-    else hi = mid - 1;
-  }
-  // Match Xp.getLevel / skill getSkillLevel: level N = band between
-  // getXpForLvl(N-1) and getXpForLvl(N). Returning `lo` alone made
-  // xpProgress use the previous band (into > needed → full bar).
-  return lo + 1;
-}
 
 function generateXpCurveTable(difficulty = 10, maxLevel = 5) {
   const table = [];
@@ -66,23 +41,14 @@ function generateXpCurveTable(difficulty = 10, maxLevel = 5) {
 }
 
 function normalizeProfile(raw) {
-  const base = {
-    heroName: DEFAULT_PROFILE.heroName,
-    currentXp: DEFAULT_PROFILE.currentXp,
-    questsCompleted: DEFAULT_PROFILE.questsCompleted,
-    coins: DEFAULT_PROFILE.coins,
-    rewards: [],
-  };
+  const base = { ...DEFAULT_PROFILE, rewards: [] };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   if (raw.heroName !== undefined) {
-    const name = String(raw.heroName).trim();
-    base.heroName = name || DEFAULT_PROFILE.heroName;
+    base.heroName = String(raw.heroName).trim() || DEFAULT_PROFILE.heroName;
   }
-  if (raw.currentXp !== undefined) base.currentXp = Math.max(0, Number(raw.currentXp) || 0);
-  if (raw.questsCompleted !== undefined) {
-    base.questsCompleted = Math.max(0, Number(raw.questsCompleted) || 0);
+  for (const key of ["currentXp", "questsCompleted", "coins"]) {
+    if (raw[key] !== undefined) base[key] = Math.max(0, Number(raw[key]) || 0);
   }
-  if (raw.coins !== undefined) base.coins = Math.max(0, Number(raw.coins) || 0);
   if (Array.isArray(raw.rewards)) base.rewards = raw.rewards;
   return base;
 }
@@ -97,35 +63,21 @@ async function saveProfile(plugin, profile) {
   return normalized;
 }
 
-async function patchProfile(plugin, patch) {
-  const current = await loadProfile(plugin);
-  return saveProfile(plugin, { ...current, ...patch });
-}
-
-async function setHeroName(plugin, name) {
-  const trimmed = String(name || "").trim() || "Hero";
-  return patchProfile(plugin, { heroName: trimmed });
-}
-
 /**
  * Award hero XP (and optional coins). Returns { profile, leveledUp, levelBefore, levelAfter }.
- * Does not touch skills — caller should call skills.applyXpToSkills separately.
+ * Does not touch skills — the caller awards those separately.
  */
 async function awardXp(plugin, xp, opts = {}) {
   const amount = Math.max(0, Number(xp) || 0);
   const difficulty = opts.difficulty != null ? Number(opts.difficulty) : 10;
-  const grantCoins = Boolean(opts.grantCoins);
   const profile = await loadProfile(plugin);
   const levelBefore = getLevel(profile.currentXp, difficulty);
   profile.currentXp += amount;
-  if (grantCoins && amount > 0) {
-    const coins = Math.max(1, Math.min(50, Math.round(amount / 10000)));
-    profile.coins += coins;
+  if (opts.grantCoins && amount > 0) {
+    profile.coins += Math.max(1, Math.min(50, Math.round(amount / 10000)));
   }
   const levelAfter = getLevel(profile.currentXp, difficulty);
-  if (levelAfter > levelBefore) {
-    profile.coins += levelAfter * 10;
-  }
+  if (levelAfter > levelBefore) profile.coins += levelAfter * 10;
   await saveProfile(plugin, profile);
   return {
     profile,
@@ -133,59 +85,6 @@ async function awardXp(plugin, xp, opts = {}) {
     levelBefore,
     levelAfter,
   };
-}
-
-/**
- * Revoke hero XP / quest-complete coins (undo completion).
- */
-async function revokeXp(plugin, xp, opts = {}) {
-  const amount = Math.max(0, Number(xp) || 0);
-  const grantCoins = Boolean(opts.grantCoins);
-  const profile = await loadProfile(plugin);
-  profile.currentXp = Math.max(0, profile.currentXp - amount);
-  if (grantCoins && amount > 0) {
-    const coins = Math.max(1, Math.min(50, Math.round(amount / 10000)));
-    profile.coins = Math.max(0, profile.coins - coins);
-  }
-  await saveProfile(plugin, profile);
-  return profile;
-}
-
-async function incrementQuestsCompleted(plugin, delta = 1) {
-  const profile = await loadProfile(plugin);
-  profile.questsCompleted = Math.max(0, profile.questsCompleted + delta);
-  await saveProfile(plugin, profile);
-  return profile;
-}
-
-/** Rewards shop helpers (stored on profile). */
-async function addReward(plugin, input) {
-  const name = String(input.name || "").trim();
-  if (!name) throw new Error("Reward name is required");
-  const profile = await loadProfile(plugin);
-  const reward = {
-    id: input.id != null ? String(input.id) : Date.now().toString(),
-    name,
-    description: String(input.description || "").trim(),
-    price: Math.max(1, parseInt(input.price, 10) || 1),
-    stock:
-      input.stock === null || input.stock === undefined || input.stock === ""
-        ? null
-        : Math.max(1, parseInt(input.stock, 10) || 1),
-    createdAt: input.createdAt || new Date().toISOString(),
-  };
-  profile.rewards.push(reward);
-  await saveProfile(plugin, profile);
-  return reward;
-}
-
-async function removeReward(plugin, id) {
-  const profile = await loadProfile(plugin);
-  const idx = profile.rewards.findIndex((r) => r && r.id === id);
-  if (idx === -1) return null;
-  const [removed] = profile.rewards.splice(idx, 1);
-  await saveProfile(plugin, profile);
-  return removed;
 }
 
 module.exports = {
@@ -198,11 +97,5 @@ module.exports = {
   normalizeProfile,
   loadProfile,
   saveProfile,
-  patchProfile,
-  setHeroName,
   awardXp,
-  revokeXp,
-  incrementQuestsCompleted,
-  addReward,
-  removeReward,
 };
